@@ -185,13 +185,16 @@ Deno.serve(async (req) => {
 
       const filters = payment_filters as string[];
 
-      // Build map: receipt_number → pos_device_id for SALE receipts with matching payment
+      // Key by posName so devices with identical names are merged automatically
+      const getPosKey = (devId: string) => deviceMap[devId]?.posName ?? devId;
+
+      // Build map: receipt_number → posKey for SALE receipts with matching payment
       const saleDeviceMap: Record<string, string> = {};
       for (const r of allReceipts) {
         if (r.receipt_type !== 'SALE') continue;
         const matched = filters.length === 0 || r.payments?.some(p => filters.some(f => p.name?.includes(f)));
         if (!matched) continue;
-        saleDeviceMap[r.receipt_number] = r.pos_device_id ?? 'unknown';
+        saleDeviceMap[r.receipt_number] = getPosKey(r.pos_device_id ?? 'unknown');
       }
 
       // Process SALEs
@@ -201,12 +204,13 @@ Deno.serve(async (req) => {
         if (!matched) continue;
 
         const devId = r.pos_device_id ?? 'unknown';
+        const posKey = getPosKey(devId);
         const devInfo = deviceMap[devId] ?? { displayName: devId, posName: devId };
-        if (!stats[devId]) {
-          stats[devId] = { displayName: devInfo.displayName, posName: devInfo.posName, orders: 0, sales_total: 0 };
+        if (!stats[posKey]) {
+          stats[posKey] = { displayName: devInfo.displayName, posName: devInfo.posName, orders: 0, sales_total: 0 };
         }
-        stats[devId].orders++;
-        stats[devId].sales_total += r.total_money ?? 0;
+        stats[posKey].orders++;
+        stats[posKey].sales_total += r.total_money ?? 0;
       }
 
       // Process REFUNDs — deduct from the ORIGINAL seller, not the refunder
@@ -215,13 +219,13 @@ Deno.serve(async (req) => {
         const matched = filters.length === 0 || r.payments?.some(p => filters.some(f => p.name?.includes(f)));
         if (!matched) continue;
 
-        // Find original sale's device
-        const originalDevId = r.refund_for ? saleDeviceMap[r.refund_for] : undefined;
-        const targetDevId = originalDevId ?? r.pos_device_id ?? 'unknown';
+        // Find original sale's posKey
+        const originalPosKey = r.refund_for ? saleDeviceMap[r.refund_for] : undefined;
+        const targetPosKey = originalPosKey ?? getPosKey(r.pos_device_id ?? 'unknown');
 
-        if (stats[targetDevId]) {
-          stats[targetDevId].orders = Math.max(0, stats[targetDevId].orders - 1);
-          stats[targetDevId].sales_total -= Math.abs(r.total_money ?? 0);
+        if (stats[targetPosKey]) {
+          stats[targetPosKey].orders = Math.max(0, stats[targetPosKey].orders - 1);
+          stats[targetPosKey].sales_total -= Math.abs(r.total_money ?? 0);
         }
       }
 
