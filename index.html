@@ -4388,6 +4388,41 @@ function EmpBoxkiLogView({employees}) {
   );
 }
 
+// ── NUM PAD INPUT ─────────────────────────────────────────────────────────────
+function NumPadInput({value, onChange, placeholder='أدخل المبلغ'}) {
+  const [active,setActive]=useState(false);
+  const press=k=>{
+    if(k==='⌫'){onChange(value.slice(0,-1));return;}
+    if(value===''&&k==='00')return;
+    if(value.length>=9)return;
+    onChange(value+k);
+  };
+  const disp=value?parseInt(value).toLocaleString('ar-IQ'):'';
+  return(
+    <div>
+      <div onClick={()=>setActive(a=>!a)}
+        className="w-full rounded-xl px-4 py-3.5 text-center font-black text-2xl"
+        style={{background:'var(--input-bg)',border:`2px solid ${active?C.primary:C.border}`,
+          color:value?C.txt:'var(--muted)',cursor:'pointer',transition:'border-color .15s',
+          WebkitTapHighlightColor:'transparent'}}>
+        {disp||<span style={{fontWeight:400,fontSize:'0.85rem',opacity:.45}}>{placeholder}</span>}
+      </div>
+      {active&&(
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {['7','8','9','4','5','6','1','2','3','⌫','0','00'].map(k=>(
+            <button key={k} onClick={()=>press(k)}
+              className="py-3.5 rounded-xl text-lg font-bold"
+              style={{background:k==='⌫'?'var(--err-bg)':'var(--btn-unsel)',
+                color:k==='⌫'?C.err:C.txt,WebkitTapHighlightColor:'transparent'}}>
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── TILL SECTION (Calendar bottom) ──────────────────────────────────────────
 function TillSection({me, isAdmin, employees}) {
   const [loading,setLoading]=useState(true);
@@ -4454,7 +4489,7 @@ function TillSection({me, isAdmin, employees}) {
   const balance=openingTotal+loyTotal-deductTotal-withdrawTotal;
   const hasOpening=entries.some(e=>e.type==='opening');
   const submitDeduct=async()=>{
-    const amt=parseFloat(dAmt);
+    const amt=parseInt(dAmt)||0;
     if(!amt||amt<=0){setDErr('أدخل مبلغ صحيح');return;}
     if(!dReasonId){setDErr('اختر سبباً');return;}
     setDBusy(true);setDErr('');
@@ -4471,7 +4506,7 @@ function TillSection({me, isAdmin, employees}) {
     setDBusy(false);
   };
   const submitWithdraw=async()=>{
-    const amt=parseFloat(wAmt);
+    const amt=parseInt(wAmt)||0;
     if(!amt||amt<=0){setWErr('أدخل مبلغ صحيح');return;}
     setWBusy(true);setWErr('');
     try{
@@ -4484,7 +4519,7 @@ function TillSection({me, isAdmin, employees}) {
     setWBusy(false);
   };
   const submitOpening=async()=>{
-    const amt=parseFloat(oAmt);
+    const amt=parseInt(oAmt)||0;
     if(isNaN(amt)||amt<0){setOErr('أدخل مبلغ صحيح');return;}
     setOBusy(true);setOErr('');
     try{
@@ -4521,10 +4556,7 @@ function TillSection({me, isAdmin, employees}) {
         {showOpening&&(
           <div className="space-y-3">
             <p className="text-sm font-bold" style={{color:C.txt}}>الرصيد الحالي في الصندوق</p>
-            <input type="number" inputMode="numeric"
-              className="w-full rounded-xl px-4 py-3 text-sm"
-              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-              placeholder="المبلغ (د.ع)" value={oAmt} onChange={e=>setOAmt(e.target.value)}/>
+            <NumPadInput value={oAmt} onChange={setOAmt} placeholder="المبلغ الحالي في الصندوق"/>
             {oErr&&<p className="text-xs" style={{color:C.err}}>{oErr}</p>}
             <div className="flex gap-2">
               <button onClick={submitOpening} disabled={oBusy}
@@ -4625,11 +4657,7 @@ function TillSection({me, isAdmin, employees}) {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>المبلغ (د.ع)</label>
-                <input type="number" inputMode="numeric"
-                  className="w-full rounded-xl px-4 py-3 text-sm"
-                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-                  placeholder="مثال: 5000" value={dAmt} onChange={e=>setDAmt(e.target.value)}/>
+                <NumPadInput value={dAmt} onChange={setDAmt} placeholder="مثال: 5000"/>
               </div>
               <div>
                 <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>السبب</label>
@@ -4678,14 +4706,10 @@ function TillSection({me, isAdmin, employees}) {
                 <p className="text-xs" style={{color:C.txt,opacity:.35}}>د.ع</p>
               </div>
               <div>
-                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>المبلغ المسحوب (د.ع)</label>
-                <input type="number" inputMode="numeric"
-                  className="w-full rounded-xl px-4 py-3 text-sm"
-                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-                  placeholder="مثال: 100000" value={wAmt} onChange={e=>setWAmt(e.target.value)}/>
-                {wAmt&&!isNaN(parseFloat(wAmt))&&parseFloat(wAmt)>0&&(
+                <NumPadInput value={wAmt} onChange={setWAmt} placeholder="مثال: 100000"/>
+                {wAmt&&parseInt(wAmt)>0&&(
                   <p className="text-xs mt-1 px-1" style={{color:C.txt,opacity:.45}}>
-                    متبقي في الصندوق بعد السحب: {fmtM(balance-parseFloat(wAmt))} د.ع
+                    متبقي في الصندوق بعد السحب: {fmtM(balance-parseInt(wAmt))} د.ع
                   </p>
                 )}
               </div>
