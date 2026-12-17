@@ -612,12 +612,12 @@ function DayModal({dateStr,recs,employees,me,isAdmin,onClose,onDone,allowedNetwo
                   <div className="flex gap-2 mb-2">
                     <button onClick={()=>handleAdmin(emp.id,'full')}
                       className="flex-1 py-2 rounded-xl text-xs font-bold"
-                      style={{background:rec?.shift_type==='full'?emp.color_hex:C.soft,color:rec?.shift_type==='full'?'#fff':C.txt,border:rec?.shift_type==='full'?'none':`1px solid ${C.border}`}}>
+                      style={{background:rec?.shift_type==='full'?emp.color_hex:'var(--input-bg)',color:rec?.shift_type==='full'?'#fff':C.txt,border:`1px solid ${rec?.shift_type==='full'?emp.color_hex:C.border}`}}>
                       شفت كامل
                     </button>
                     <button onClick={()=>handleAdmin(emp.id,'half')}
                       className="flex-1 py-2 rounded-xl text-xs font-bold"
-                      style={{background:rec?.shift_type==='half'?emp.color_hex:C.soft,color:rec?.shift_type==='half'?'#fff':C.txt,border:rec?.shift_type==='half'?'none':`1px solid ${C.border}`}}>
+                      style={{background:rec?.shift_type==='half'?emp.color_hex:'var(--input-bg)',color:rec?.shift_type==='half'?'#fff':C.txt,border:`1px solid ${rec?.shift_type==='half'?emp.color_hex:C.border}`}}>
                       نص شفت
                     </button>
                     {rec&&(
