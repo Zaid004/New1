@@ -23,12 +23,12 @@
 :root{
   --bg:#EAE6F2;--card:rgba(255,255,255,0.78);--soft:rgba(255,255,255,0.52);--border:rgba(107,88,118,0.14);
   --primary:#6B5876;--e2:#A8825B;--ok:#7A8B6F;--err:#B0594F;--txt:#3A2F3D;
-  --err-bg:rgba(176,89,79,0.1);--ok-bg:rgba(122,139,111,0.1);--edit-bg:rgba(107,88,118,0.1);--input-bg:rgba(255,255,255,0.88);--badge-bg:rgba(107,88,118,0.12);--muted:#C0BAC8;--btn-unsel:rgba(107,88,118,0.14);
+  --err-bg:rgba(176,89,79,0.1);--ok-bg:rgba(122,139,111,0.1);--edit-bg:rgba(107,88,118,0.1);--input-bg:rgba(255,255,255,0.88);--badge-bg:rgba(107,88,118,0.12);--muted:#C0BAC8;--btn-unsel:rgba(107,88,118,0.14);--modal-bg:#F2EEF8;
 }
 html.dark{
   --bg:#100D18;--card:rgba(26,22,36,0.82);--soft:rgba(26,22,36,0.52);--border:rgba(255,255,255,0.07);
   --primary:#9B8AB6;--e2:#C4A882;--ok:#8FA881;--err:#C97070;--txt:#E8DDE5;
-  --err-bg:rgba(201,112,112,0.12);--ok-bg:rgba(143,168,129,0.12);--edit-bg:rgba(155,138,182,0.1);--input-bg:rgba(22,19,30,0.92);--badge-bg:rgba(155,138,182,0.12);--muted:#55505F;--btn-unsel:rgba(255,255,255,0.13);
+  --err-bg:rgba(201,112,112,0.12);--ok-bg:rgba(143,168,129,0.12);--edit-bg:rgba(155,138,182,0.1);--input-bg:rgba(22,19,30,0.92);--badge-bg:rgba(155,138,182,0.12);--muted:#55505F;--btn-unsel:rgba(255,255,255,0.13);--modal-bg:#1A1624;
 }
 *{font-family:'Cairo',sans-serif;box-sizing:border-box}
 body{
@@ -551,15 +551,15 @@ function DayModal({dateStr,recs,employees,me,isAdmin,onClose,onDone,allowedNetwo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4"
       style={{background:'rgba(58,47,61,0.5)'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl mb-2" style={{background:C.card}}>
+      <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl mb-2" style={{background:'var(--modal-bg)'}}>
         <div className="flex items-center justify-between mb-4">
           <div className="font-bold text-lg" style={{color:C.txt}}>{d} {MONTHS[m]} {y}</div>
-          <button onClick={onClose} className="p-2 rounded-xl" style={{background:C.soft}}>
+          <button onClick={onClose} className="p-2 rounded-xl" style={{background:'var(--edit-bg)'}}>
             <Ic n="x" s={16} c={C.txt} />
           </button>
         </div>
         {salesTotal!=null&&(
-          <div className="mb-4 p-3 rounded-2xl flex items-center justify-between" style={{background:C.soft}}>
+          <div className="mb-4 p-3 rounded-2xl flex items-center justify-between" style={{background:'var(--edit-bg)'}}>
             <div className="space-y-0.5">
               <div className="text-xs" style={{color:C.txt,opacity:.5}}>إجمالي مبيعات اليوم</div>
               <div className="font-black text-lg leading-tight" style={{color:salesColor(salesTotal)}}>{fmt(salesTotal)} <span className="text-xs font-semibold">د.ع</span></div>
@@ -651,7 +651,7 @@ function DayModal({dateStr,recs,employees,me,isAdmin,onClose,onDone,allowedNetwo
                 {['full','half'].map(st=>(
                   <button key={st} onClick={()=>handleEmp(st)}
                     className="flex-1 py-4 rounded-2xl font-bold flex flex-col items-center gap-1"
-                    style={{background:C.soft,color:C.txt}}>
+                    style={{background:'var(--btn-unsel)',color:C.txt}}>
                     <span>{st==='full'?'شفت كامل':'نص شفت'}</span>
                     <span className="text-xs opacity-70">{st==='full'?'نقطتان':'نقطة'}</span>
                   </button>
