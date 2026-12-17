@@ -21,17 +21,27 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
 :root{
-  --bg:#F4F2F7;--card:#FFFFFF;--soft:#ECE8F2;--border:#DDD7E6;
+  --bg:#EAE6F2;--card:rgba(255,255,255,0.78);--soft:rgba(255,255,255,0.52);--border:rgba(107,88,118,0.14);
   --primary:#6B5876;--e2:#A8825B;--ok:#7A8B6F;--err:#B0594F;--txt:#3A2F3D;
-  --err-bg:#FDECEA;--ok-bg:#EAF3EA;--edit-bg:#EEE8F5;--input-bg:#FAFAFA;--badge-bg:#F0EAF0;--muted:#BBB;
+  --err-bg:rgba(176,89,79,0.1);--ok-bg:rgba(122,139,111,0.1);--edit-bg:rgba(107,88,118,0.1);--input-bg:rgba(255,255,255,0.88);--badge-bg:rgba(107,88,118,0.12);--muted:#C0BAC8;
 }
 html.dark{
-  --bg:#0F0D12;--card:#1C1825;--soft:#231F2D;--border:#2A2535;
+  --bg:#100D18;--card:rgba(26,22,36,0.82);--soft:rgba(26,22,36,0.52);--border:rgba(255,255,255,0.07);
   --primary:#9B8AB6;--e2:#C4A882;--ok:#8FA881;--err:#C97070;--txt:#E8DDE5;
-  --err-bg:#2E1A1A;--ok-bg:#1A2E1A;--edit-bg:#1E1B2E;--input-bg:#1A1720;--badge-bg:#2A2535;--muted:#666;
+  --err-bg:rgba(201,112,112,0.12);--ok-bg:rgba(143,168,129,0.12);--edit-bg:rgba(155,138,182,0.1);--input-bg:rgba(22,19,30,0.92);--badge-bg:rgba(155,138,182,0.12);--muted:#55505F;
 }
 *{font-family:'Cairo',sans-serif;box-sizing:border-box}
-body{background:var(--bg);margin:0;color:var(--txt)}
+body{
+  background:var(--bg);
+  background-image:radial-gradient(ellipse at 15% 40%,rgba(107,88,118,0.08) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 15%,rgba(168,130,91,0.05) 0%,transparent 55%);
+  min-height:100vh;margin:0;color:var(--txt)
+}
+html.dark body{
+  background-image:radial-gradient(ellipse at 15% 40%,rgba(107,88,118,0.2) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 15%,rgba(168,130,91,0.1) 0%,transparent 55%);
+}
+.gls{backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .day-cell{border-radius:10px;position:relative;overflow:hidden;min-height:64px}
 input[type=month]::-webkit-calendar-picker-indicator{opacity:0.5;cursor:pointer}
@@ -342,34 +352,35 @@ function AuthScreen() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4" style={{background:C.bg}}>
       <div className="w-full max-w-sm">
-        <div className="text-center mb-10">
-          <div className="w-16 h-16 rounded-2xl mx-auto mb-3 flex items-center justify-center font-black text-2xl text-white" style={{background:C.primary}}>S</div>
-          <div className="font-black text-xl tracking-widest" style={{color:C.primary}}>STACKS</div>
-          <div className="text-xs mt-1" style={{color:C.txt,opacity:.5}}>Stationery</div>
+        <div className="text-center mb-8">
+          <div className="w-20 h-20 rounded-3xl mx-auto mb-4 flex items-center justify-center font-black text-3xl text-white shadow-lg"
+            style={{background:`linear-gradient(135deg,#7B6888 0%,${C.primary} 100%)`,boxShadow:'0 8px 24px rgba(107,88,118,0.4)'}}>S</div>
+          <div className="font-black text-2xl tracking-widest" style={{color:C.primary}}>STACKS</div>
+          <div className="text-xs mt-1 tracking-wide" style={{color:C.txt,opacity:.45}}>Stationery</div>
         </div>
-        <div className="rounded-3xl shadow-sm p-8" style={{background:C.card}}>
+        <div className="gls rounded-3xl p-8" style={{background:C.card,border:'1px solid var(--border)',boxShadow:'0 8px 32px rgba(107,88,118,0.12)'}}>
           <h2 className="font-bold text-lg mb-6" style={{color:C.txt}}>تسجيل الدخول</h2>
-          {err && <div className="mb-4 p-3 rounded-xl text-sm text-center text-white" style={{background:C.err}}>{err}</div>}
+          {err && <div className="mb-4 p-3 rounded-2xl text-sm text-center text-white" style={{background:C.err}}>{err}</div>}
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>اسم المستخدم</label>
+              <label className="text-xs font-semibold block mb-1.5" style={{color:C.txt,opacity:.7}}>اسم المستخدم</label>
               <input type="text" value={username} onChange={e=>setUsername(e.target.value)}
                 onKeyDown={e=>e.key==='Enter'&&login()}
-                className="w-full p-3 rounded-xl border text-sm outline-none"
-                style={{borderColor:C.border,background:'var(--input-bg)',color:C.txt}}
+                className="w-full p-3 rounded-2xl border text-sm outline-none"
+                style={{borderColor:'var(--border)',background:'var(--input-bg)',color:C.txt}}
                 placeholder="مثال: ahmad" autoCapitalize="none" autoCorrect="off" />
             </div>
             <div>
-              <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>كلمة المرور</label>
+              <label className="text-xs font-semibold block mb-1.5" style={{color:C.txt,opacity:.7}}>كلمة المرور</label>
               <input type="password" value={pass} onChange={e=>setPass(e.target.value)}
                 onKeyDown={e=>e.key==='Enter'&&login()}
-                className="w-full p-3 rounded-xl border text-sm outline-none"
-                style={{borderColor:C.border,background:'var(--input-bg)',color:C.txt}}
+                className="w-full p-3 rounded-2xl border text-sm outline-none"
+                style={{borderColor:'var(--border)',background:'var(--input-bg)',color:C.txt}}
                 placeholder="••••••••" />
             </div>
             <button onClick={login} disabled={busy}
-              className="w-full p-3 rounded-xl text-white font-bold transition-opacity"
-              style={{background:C.primary,opacity:busy?.7:1}}>
+              className="w-full p-3.5 rounded-2xl text-white font-bold transition-opacity"
+              style={{background:`linear-gradient(135deg,#7B6888 0%,${C.primary} 100%)`,opacity:busy?.7:1,boxShadow:'0 4px 14px rgba(107,88,118,0.3)'}}>
               {busy?'جاري الدخول...':'دخول'}
             </button>
           </div>
@@ -899,7 +910,14 @@ function CalendarView({me,employees,isAdmin,settings}) {
     };
     const {data}=await sb.from('tasks').insert(payload).select().single();
     setTaskBusy(false);
-    if(data){setTasks(ts=>[data,...ts]);setShowTaskAdd(false);setTaskForm(initTaskForm());}
+    if(data){
+      setTasks(ts=>[data,...ts]);setShowTaskAdd(false);setTaskForm(initTaskForm());
+      // Notify via Telegram
+      const recMap={daily:'يومي',weekly:'أسبوعي',monthly:'شهري',once:'مرة واحدة'};
+      const assignedEmp=taskForm.assigned_to?employees.find(e=>e.id===taskForm.assigned_to):null;
+      const toLine=assignedEmp?`\n👤 ${assignedEmp.name}`:'';
+      sendTelegram(`📋 <b>مهمة جديدة</b>${toLine}\n📌 ${payload.title}\n🔄 ${recMap[payload.recurrence]||payload.recurrence}`);
+    }
   };
 
   const deleteTask = async id => {
@@ -4464,9 +4482,10 @@ function AdminSettingsView() {
   const [boxyKey,setBoxyKey]=useState('');
   const [boxySecret,setBoxySecret]=useState('');
   const [saving,setSaving]=useState(false);
-  const [msg,setMsg]=useState(null); // {ok, text}
+  const [msg,setMsg]=useState(null);
   const [showSecret,setShowSecret]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [boxyOpen,setBoxyOpen]=useState(false);
 
   useEffect(()=>{
     (async()=>{
@@ -4478,7 +4497,6 @@ function AdminSettingsView() {
           body:JSON.stringify({from:'2000-01-01',to:'2000-01-01'}),
         });
         const d = await res.json();
-        // If we get setup_needed=true the secrets aren't there yet; otherwise they exist
         if(!d.setup_needed){ setBoxyKey('••••••••••••'); setBoxySecret('••••••••••••'); }
       } catch(e){}
       setLoaded(true);
@@ -4512,67 +4530,94 @@ function AdminSettingsView() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
-        <div className="flex items-center gap-2">
-          <Ic n='settings' s={16} c={C.primary}/>
-          <span className="font-bold text-sm" style={{color:C.txt}}>إعدادات بوكسي API</span>
-        </div>
-        <p className="text-xs" style={{color:C.txt,opacity:.5}}>
-          أدخل مفاتيح API الخاصة بحساب بوكسي — تُحفظ مشفّرة في قاعدة البيانات ولا تظهر للموظفين.
-        </p>
-        <div className="space-y-3">
-          <div>
-            <div className="text-xs font-semibold mb-1" style={{color:C.txt,opacity:.6}}>API Key</div>
-            <input
-              className="w-full rounded-xl px-3 py-2.5 text-sm font-mono"
-              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-              placeholder="أدخل API Key"
-              value={boxyKey}
-              onFocus={e=>{if(boxyKey==='••••••••••••'){setBoxyKey('');} }}
-              onChange={e=>setBoxyKey(e.target.value)}
-              autoComplete="off" spellCheck="false"
-            />
-          </div>
-          <div>
-            <div className="text-xs font-semibold mb-1" style={{color:C.txt,opacity:.6}}>API Secret</div>
-            <div className="relative">
-              <input
-                className="w-full rounded-xl px-3 py-2.5 text-sm font-mono pl-10"
-                style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-                placeholder="أدخل API Secret"
-                type={showSecret?'text':'password'}
-                value={boxySecret}
-                onFocus={e=>{if(boxySecret==='••••••••••••'){setBoxySecret('');} }}
-                onChange={e=>setBoxySecret(e.target.value)}
-                autoComplete="new-password" spellCheck="false"
-              />
-              <button onClick={()=>setShowSecret(v=>!v)}
-                className="absolute left-2 top-1/2 -translate-y-1/2 p-1"
-                style={{color:C.txt,opacity:.4}}>
-                <Ic n={showSecret?'eye-off':'eye'} s={16} c={C.txt}/>
-              </button>
-            </div>
-          </div>
-        </div>
-        {msg&&(
-          <div className="p-3 rounded-xl text-sm text-center"
-            style={{background:msg.ok?'var(--ok-bg)':'var(--err-bg)',color:msg.ok?C.ok:C.err}}>
-            {msg.text}
-          </div>
-        )}
-        <button onClick={handleSave} disabled={saving||!loaded}
-          className="w-full py-2.5 rounded-xl font-bold text-sm text-white"
-          style={{background:saving?'#999':C.primary}}>
-          {saving?'جاري الحفظ...':'حفظ الإعدادات'}
-        </button>
+    <div className="space-y-3">
+
+      {/* Section header */}
+      <div className="flex items-center gap-2 px-1 mb-2">
+        <Ic n='settings' s={16} c={C.primary}/>
+        <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>الإعدادات</span>
       </div>
 
-      {/* Balance verification */}
-      <BoxyBalanceView/>
+      {/* Boxy row — tap to expand */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setBoxyOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <BoxkiIcon s={20}/>
+            </div>
+            <div className="text-right">
+              <div className="font-bold text-sm" style={{color:C.txt}}>بوكسي</div>
+              <div className="text-xs" style={{color:C.txt,opacity:.45}}>
+                {loaded?(boxyKey?'مفاتيح API مضبوطة':'يحتاج إعداد'):'جاري التحقق...'}
+              </div>
+            </div>
+          </div>
+          <Ic n={boxyOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
 
-      {/* Diagnostic */}
-      <BoxyInspect/>
+        {boxyOpen&&(
+          <div className="px-5 pb-5 space-y-4" style={{borderTop:`1px solid var(--border)`}}>
+            <p className="text-xs pt-4" style={{color:C.txt,opacity:.5}}>
+              مفاتيح API الخاصة بحساب بوكسي — تُحفظ مشفّرة ولا تظهر للموظفين.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <div className="text-xs font-semibold mb-1" style={{color:C.txt,opacity:.6}}>API Key</div>
+                <input
+                  className="w-full rounded-xl px-3 py-2.5 text-sm font-mono"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="أدخل API Key"
+                  value={boxyKey}
+                  onFocus={()=>{if(boxyKey==='••••••••••••')setBoxyKey('');}}
+                  onChange={e=>setBoxyKey(e.target.value)}
+                  autoComplete="off" spellCheck="false"
+                />
+              </div>
+              <div>
+                <div className="text-xs font-semibold mb-1" style={{color:C.txt,opacity:.6}}>API Secret</div>
+                <div className="relative">
+                  <input
+                    className="w-full rounded-xl px-3 py-2.5 text-sm font-mono pl-10"
+                    style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                    placeholder="أدخل API Secret"
+                    type={showSecret?'text':'password'}
+                    value={boxySecret}
+                    onFocus={()=>{if(boxySecret==='••••••••••••')setBoxySecret('');}}
+                    onChange={e=>setBoxySecret(e.target.value)}
+                    autoComplete="new-password" spellCheck="false"
+                  />
+                  <button onClick={()=>setShowSecret(v=>!v)}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 p-1"
+                    style={{color:C.txt,opacity:.4}}>
+                    <Ic n={showSecret?'eye-off':'eye'} s={16} c={C.txt}/>
+                  </button>
+                </div>
+              </div>
+            </div>
+            {msg&&(
+              <div className="p-3 rounded-xl text-sm text-center"
+                style={{background:msg.ok?'var(--ok-bg)':'var(--err-bg)',color:msg.ok?C.ok:C.err}}>
+                {msg.text}
+              </div>
+            )}
+            <button onClick={handleSave} disabled={saving||!loaded}
+              className="w-full py-2.5 rounded-xl font-bold text-sm text-white"
+              style={{background:saving?'#999':C.primary}}>
+              {saving?'جاري الحفظ...':'حفظ المفاتيح'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Boxy Balance & Diagnostic — only shown if Boxy is configured */}
+      {loaded&&boxyKey&&(
+        <>
+          <BoxyBalanceView/>
+          <BoxyInspect/>
+        </>
+      )}
     </div>
   );
 }
@@ -6228,6 +6273,7 @@ function StatsView() {
 function App() {
   const [session,setSession]=useState(undefined);
   const [me,setMe]=useState(null);
+  const [loadingData,setLoadingData]=useState(false);
   const [employees,setEmployees]=useState([]);
   const [settings,setSettings]=useState(null);
   const [tab,setTab]=useState('calendar');
@@ -6244,14 +6290,13 @@ function App() {
 
   useEffect(()=>{
     sb.auth.getSession().then(({data:{session:s}})=>{
-      setSession(s);
-      if(s) loadData(s);
-      else setSession(null);
+      setSession(s??null);
+      if(s){setLoadingData(true);loadData(s);}
     });
     const {data:{subscription}}=sb.auth.onAuthStateChange((_,s)=>{
-      setSession(s);
-      if(s) loadData(s);
-      else {setMe(null);setEmployees([]);}
+      setSession(s??null);
+      if(s){setLoadingData(true);loadData(s);}
+      else{setMe(null);setEmployees([]);setLoadingData(false);}
     });
     return ()=>subscription.unsubscribe();
   },[]);
@@ -6266,6 +6311,7 @@ function App() {
     const myEmp=all.find(e=>e.auth_user_id===s.user.id)||null;
     setMe(myEmp);
     setSettings(sets);
+    setLoadingData(false);
     // Show whats-new popup once per version
     const WN_KEY='stacks_wn_v3';
     if(!localStorage.getItem(WN_KEY)) setShowWhatsNew(true);
@@ -6287,7 +6333,7 @@ function App() {
     setMe(null); setSession(null); setTab('calendar'); setAttendanceBanner(false);
   };
 
-  if(session===undefined) return (
+  if(session===undefined || loadingData) return (
     <div className="min-h-screen flex items-center justify-center" style={{background:C.bg}}>
       <div className="text-center">
         <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center font-black text-xl text-white" style={{background:C.primary}}>S</div>
@@ -6391,8 +6437,8 @@ function App() {
       )}
 
       {/* Header */}
-      <div className="shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-40"
-        style={{background:C.card}}>
+      <div className="gls shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-40"
+        style={{background:C.card,borderBottom:`1px solid var(--border)`}}>
         <div className="flex items-center gap-3">
           {me.avatar_id!=null&&AVATARS[me.avatar_id]?(
             <img src={AVATARS[me.avatar_id]} style={{width:32,height:32,borderRadius:10,objectFit:'cover',display:'block'}}/>
@@ -6447,14 +6493,20 @@ function App() {
       </div>
 
       {/* Bottom nav */}
-      <div className="fixed bottom-0 inset-x-0 border-t" style={{background:C.card,borderColor:C.border}}>
+      <div className="gls fixed bottom-0 inset-x-0" style={{background:C.card,borderTop:`1px solid var(--border)`}}>
         <div style={{display:'flex',overflowX:'auto',scrollbarWidth:'none',WebkitOverflowScrolling:'touch'}}>
           {tabs.map(t=>(
             <button key={t.id} onClick={()=>setTab(t.id)}
-              className="py-3 flex flex-col items-center gap-0.5 transition-colors"
-              style={{color:tab===t.id?C.primary:'var(--muted)',flex:'0 0 auto',minWidth:64,paddingLeft:10,paddingRight:10}}>
-              <Ic n={t.icon} s={22} c={tab===t.id?C.primary:'var(--muted)'}/>
-              <span className="text-xs font-semibold">{t.label}</span>
+              className="py-2.5 flex flex-col items-center gap-0.5 transition-all"
+              style={{color:tab===t.id?C.primary:'var(--muted)',flex:'0 0 auto',minWidth:64,paddingLeft:10,paddingRight:10,position:'relative'}}>
+              <div style={{
+                width:36,height:30,borderRadius:10,display:'flex',alignItems:'center',justifyContent:'center',
+                background:tab===t.id?`var(--edit-bg)`:'transparent',
+                transition:'background .2s'
+              }}>
+                <Ic n={t.icon} s={20} c={tab===t.id?C.primary:'var(--muted)'}/>
+              </div>
+              <span style={{fontSize:'10px',fontWeight:tab===t.id?700:500,lineHeight:1}}>{t.label}</span>
             </button>
           ))}
         </div>
