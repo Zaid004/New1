@@ -43,7 +43,7 @@ html.dark body{
 }
 .gls{backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.day-cell{border-radius:14px;position:relative;overflow:hidden;min-height:68px;box-shadow:0 2px 10px rgba(0,0,0,0.07);transition:transform .15s,box-shadow .15s}
+.day-cell{border-radius:14px;position:relative;overflow:hidden;min-height:68px;box-shadow:0 2px 10px rgba(0,0,0,0.07);transition:transform .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent}
 input[type=month]::-webkit-calendar-picker-indicator{opacity:0.5;cursor:pointer}
 select,input,textarea{-webkit-appearance:none}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
@@ -1021,7 +1021,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
           const hasPending=isAdmin&&dr.some(r=>r.checkout_status==='pending');
           const clickable=editable||salesAmt!=null||dr.length>0;
 
-          let bg = C.soft;
+          let bg = C.card;
           let overlay = null;
           let splitEmps = null;
           if(dr.length===1){
@@ -1034,8 +1034,8 @@ function CalendarView({me,employees,isAdmin,settings}) {
               const isFirst=iraqHr<12;
               overlay=(
                 <>
-                  <div style={{position:'absolute',top:0,left:0,right:0,bottom:'50%',background:isFirst?c:C.soft}}/>
-                  <div style={{position:'absolute',top:'50%',left:0,right:0,bottom:0,background:isFirst?C.soft:c}}/>
+                  <div style={{position:'absolute',top:0,left:0,right:0,bottom:'50%',background:isFirst?c:C.card}}/>
+                  <div style={{position:'absolute',top:'50%',left:0,right:0,bottom:0,background:isFirst?C.card:c}}/>
                 </>
               );
               bg='transparent';
@@ -1275,162 +1275,6 @@ function CalendarView({me,employees,isAdmin,settings}) {
           </div>
         );
       })()}
-
-      {/* Admin: task management */}
-      {isAdmin&&(
-        <div className="mt-4 space-y-3">
-          {/* Header */}
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <Ic n="task" s={15} c={C.primary}/>
-              <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>المهام</span>
-            </div>
-            <button onClick={()=>setShowTaskAdd(s=>!s)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold"
-              style={{background:showTaskAdd?C.soft:C.primary,color:showTaskAdd?C.txt:'#fff'}}>
-              <Ic n="plus" s={13} c={showTaskAdd?C.txt:'#fff'}/>
-              {showTaskAdd?'إلغاء':'مهمة جديدة'}
-            </button>
-          </div>
-
-          {/* Add form */}
-          {showTaskAdd&&(
-            <div className="rounded-2xl p-4 shadow-sm space-y-3" style={{background:C.card,border:`1px solid var(--border)`}}>
-              <input type="text" value={taskForm.title} onChange={e=>setTaskForm(f=>({...f,title:e.target.value}))}
-                className="w-full p-3 rounded-xl text-sm outline-none font-semibold"
-                style={{background:'var(--input-bg)',border:`1.5px solid ${C.border}`,color:C.txt}}
-                placeholder="عنوان المهمة..."/>
-              <div className="grid grid-cols-2 gap-2">
-                {[['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري'],['once','مرة واحدة']].map(([v,l])=>(
-                  <button key={v} onClick={()=>setTaskForm(f=>({...f,recurrence:v}))}
-                    className="py-2.5 rounded-xl text-sm font-bold"
-                    style={{background:taskForm.recurrence===v?C.primary:'var(--edit-bg)',color:taskForm.recurrence===v?'#fff':C.primary}}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-              {taskForm.recurrence==='weekly'&&(
-                <select value={taskForm.day_of_week} onChange={e=>setTaskForm(f=>({...f,day_of_week:e.target.value}))}
-                  className="w-full p-3 rounded-xl text-sm outline-none"
-                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}>
-                  {DAYS.map((d,i)=><option key={i} value={i}>{d}</option>)}
-                </select>
-              )}
-              {taskForm.recurrence==='monthly'&&(
-                <input type="number" min="1" max="31" value={taskForm.day_of_month}
-                  onChange={e=>setTaskForm(f=>({...f,day_of_month:e.target.value}))}
-                  className="w-full p-3 rounded-xl text-sm outline-none"
-                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
-                  placeholder="يوم الشهر (1-31)"/>
-              )}
-              {taskForm.recurrence==='once'&&(
-                <input type="date" value={taskForm.specific_date}
-                  onChange={e=>setTaskForm(f=>({...f,specific_date:e.target.value}))}
-                  className="w-full p-3 rounded-xl text-sm outline-none"
-                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}/>
-              )}
-              <select value={taskForm.assigned_to} onChange={e=>setTaskForm(f=>({...f,assigned_to:e.target.value}))}
-                className="w-full p-3 rounded-xl text-sm outline-none"
-                style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}>
-                <option value="">للجميع</option>
-                {empOnly.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
-              </select>
-              <button onClick={addTask} disabled={taskBusy||!taskForm.title.trim()}
-                className="w-full py-3 rounded-xl font-bold text-white text-sm"
-                style={{background:taskBusy||!taskForm.title.trim()?C.muted:C.primary}}>
-                {taskBusy?'جاري الإضافة...':'إضافة'}
-              </button>
-            </div>
-          )}
-
-          {/* Today's task status */}
-          {(()=>{
-            const today=todayStr();
-            const todayActiveTasks=tasks.filter(t=>t.is_active&&taskApplies(t,today));
-            if(!todayActiveTasks.length) return null;
-            const attendees=employees.filter(e=>e.can_attend&&e.role!=='admin');
-            return (
-              <div className="rounded-2xl p-4 shadow-sm" style={{background:C.card}}>
-                <div className="text-xs font-bold mb-3" style={{color:C.txt,opacity:.45}}>مهام اليوم</div>
-                <div className="space-y-2">
-                  {todayActiveTasks.map(task=>{
-                    const taskEmps = task.assigned_to
-                      ? employees.filter(e=>e.id===task.assigned_to)
-                      : attendees;
-                    const doneIds = new Set(completions.filter(c=>c.task_id===task.id&&c.completed_date===today).map(c=>c.employee_id));
-                    const doneCount = doneIds.size;
-                    const total = taskEmps.length;
-                    const allDone = doneCount>=total&&total>0;
-                    return (
-                      <div key={task.id} className="flex items-center gap-3 py-2 px-3 rounded-xl"
-                        style={{background:allDone?'var(--ok-bg)':C.soft}}>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-semibold truncate" style={{color:C.txt,textDecoration:allDone?'line-through':'none',opacity:allDone?.6:1}}>{task.title}</div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {taskEmps.map(emp=>{
-                            const done=doneIds.has(emp.id);
-                            return (
-                              <div key={emp.id}
-                                className="w-5 h-5 rounded-full flex items-center justify-center text-white"
-                                style={{background:done?emp.color_hex:emp.color_hex+'40',border:`1.5px solid ${done?emp.color_hex:C.border}`,fontSize:8,fontWeight:800}}
-                                title={emp.name}>
-                                {done?'✓':emp.name.charAt(0)}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <div className="text-xs font-bold" style={{color:allDone?C.ok:C.txt,opacity:allDone?1:.4}}>
-                          {doneCount}/{total}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* All tasks list */}
-          {tasks.length>0&&(
-            <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card}}>
-              {tasks.map((task,idx)=>(
-                <div key={task.id}>
-                  {idx>0&&<div style={{height:1,background:C.border}}/>}
-                  <div className="flex items-center gap-3 px-4 py-3" style={{opacity:task.is_active?1:.45}}>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold truncate" style={{color:C.txt}}>{task.title}</div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs px-1.5 py-0.5 rounded-md font-semibold"
-                          style={{background:'var(--edit-bg)',color:C.primary,fontSize:'10px'}}>
-                          {recLabel(task)}
-                        </span>
-                        {task.assigned_to&&(
-                          <span className="text-xs" style={{color:C.txt,opacity:.45}}>
-                            {employees.find(e=>e.id===task.assigned_to)?.name||''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <button onClick={()=>toggleTaskActive(task)}
-                      className="w-9 h-5 rounded-full relative transition-colors"
-                      style={{background:task.is_active?C.ok:'var(--muted)'}}>
-                      <div className="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all"
-                        style={{left:task.is_active?'calc(100% - 1.125rem)':'0.125rem'}}/>
-                    </button>
-                    <button onClick={()=>deleteTask(task.id)} className="p-1.5 rounded-lg" style={{background:'var(--err-bg)'}}>
-                      <Ic n="trash" s={13} c={C.err}/>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {tasks.length===0&&!showTaskAdd&&(
-            <div className="rounded-2xl p-6 text-center text-sm" style={{background:C.card,color:C.txt,opacity:.4}}>لا توجد مهام بعد</div>
-          )}
-        </div>
-      )}
 
       {modal&&(
         <DayModal
@@ -4539,8 +4383,193 @@ function EmpBoxkiLogView({employees}) {
   );
 }
 
+// ── ADMIN TASK SECTION ────────────────────────────────────────────────────────
+function AdminTaskSection({employees}) {
+  const empOnly=employees.filter(e=>e.role!=='admin');
+  const initForm=()=>({title:'',recurrence:'daily',day_of_week:0,day_of_month:1,specific_date:todayStr(),assigned_to:''});
+  const [tasks,setTasks]=useState([]);
+  const [completions,setCompletions]=useState([]);
+  const [form,setForm]=useState(initForm);
+  const [showAdd,setShowAdd]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [loaded,setLoaded]=useState(false);
+  const recLbl=t=>{
+    if(t.recurrence==='daily')return 'يومي';
+    if(t.recurrence==='weekly')return `أسبوعي - ${DAYS[t.day_of_week||0]}`;
+    if(t.recurrence==='monthly')return `شهري - يوم ${t.day_of_month}`;
+    if(t.recurrence==='once')return `مرة - ${t.specific_date||''}`;
+    return t.recurrence;
+  };
+  useEffect(()=>{
+    (async()=>{
+      const today=todayStr();
+      const [{data:ts},{data:cs}]=await Promise.all([
+        sb.from('tasks').select('*').order('created_at',{ascending:false}),
+        sb.from('task_completions').select('*').eq('completed_date',today)
+      ]);
+      setTasks(ts||[]);setCompletions(cs||[]);setLoaded(true);
+    })();
+  },[]);
+  const addTask=async()=>{
+    if(!form.title.trim())return;
+    setBusy(true);
+    try{
+      const{data,error}=await sb.from('tasks').insert({
+        title:form.title.trim(),recurrence:form.recurrence,is_active:true,
+        assigned_to:form.assigned_to||null,
+        day_of_week:form.recurrence==='weekly'?parseInt(form.day_of_week):null,
+        day_of_month:form.recurrence==='monthly'?parseInt(form.day_of_month):null,
+        specific_date:form.recurrence==='once'?form.specific_date:null,
+      }).select().single();
+      if(!error&&data){setTasks(ts=>[data,...ts]);setShowAdd(false);setForm(initForm());}
+    }finally{setBusy(false);}
+  };
+  const deleteTask=async id=>{
+    await sb.from('tasks').delete().eq('id',id);
+    setTasks(ts=>ts.filter(t=>t.id!==id));
+  };
+  const toggleTask=async task=>{
+    await sb.from('tasks').update({is_active:!task.is_active}).eq('id',task.id);
+    setTasks(ts=>ts.map(t=>t.id===task.id?{...t,is_active:!t.is_active}:t));
+  };
+  const today=todayStr();
+  const todayActive=tasks.filter(t=>t.is_active&&taskApplies(t,today));
+  const attendees=employees.filter(e=>e.can_attend&&e.role!=='admin');
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between px-1">
+        <div className="text-xs font-bold" style={{color:C.txt,opacity:.45}}>{tasks.length} مهمة</div>
+        <button onClick={()=>setShowAdd(s=>!s)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold"
+          style={{background:showAdd?C.soft:C.primary,color:showAdd?C.txt:'#fff'}}>
+          <Ic n="plus" s={13} c={showAdd?C.txt:'#fff'}/>
+          {showAdd?'إلغاء':'مهمة جديدة'}
+        </button>
+      </div>
+      {showAdd&&(
+        <div className="rounded-2xl p-4 shadow-sm space-y-3" style={{background:C.soft,border:`1px solid var(--border)`}}>
+          <input type="text" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}
+            className="w-full p-3 rounded-xl text-sm outline-none font-semibold"
+            style={{background:'var(--input-bg)',border:`1.5px solid ${C.border}`,color:C.txt}}
+            placeholder="عنوان المهمة..."/>
+          <div className="grid grid-cols-2 gap-2">
+            {[['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري'],['once','مرة واحدة']].map(([v,l])=>(
+              <button key={v} onClick={()=>setForm(f=>({...f,recurrence:v}))}
+                className="py-2.5 rounded-xl text-sm font-bold"
+                style={{background:form.recurrence===v?C.primary:'var(--edit-bg)',color:form.recurrence===v?'#fff':C.primary}}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {form.recurrence==='weekly'&&(
+            <select value={form.day_of_week} onChange={e=>setForm(f=>({...f,day_of_week:e.target.value}))}
+              className="w-full p-3 rounded-xl text-sm outline-none"
+              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}>
+              {DAYS.map((d,i)=><option key={i} value={i}>{d}</option>)}
+            </select>
+          )}
+          {form.recurrence==='monthly'&&(
+            <input type="number" min="1" max="31" value={form.day_of_month}
+              onChange={e=>setForm(f=>({...f,day_of_month:e.target.value}))}
+              className="w-full p-3 rounded-xl text-sm outline-none"
+              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+              placeholder="يوم الشهر (1-31)"/>
+          )}
+          {form.recurrence==='once'&&(
+            <input type="date" value={form.specific_date}
+              onChange={e=>setForm(f=>({...f,specific_date:e.target.value}))}
+              className="w-full p-3 rounded-xl text-sm outline-none"
+              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}/>
+          )}
+          <select value={form.assigned_to} onChange={e=>setForm(f=>({...f,assigned_to:e.target.value}))}
+            className="w-full p-3 rounded-xl text-sm outline-none"
+            style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}>
+            <option value="">للجميع</option>
+            {empOnly.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+          <button onClick={addTask} disabled={busy||!form.title.trim()}
+            className="w-full py-3 rounded-xl font-bold text-white text-sm"
+            style={{background:busy||!form.title.trim()?C.muted:C.primary}}>
+            {busy?'جاري الإضافة...':'إضافة'}
+          </button>
+        </div>
+      )}
+      {todayActive.length>0&&(
+        <div className="rounded-2xl p-4 shadow-sm" style={{background:C.soft}}>
+          <div className="text-xs font-bold mb-3" style={{color:C.txt,opacity:.45}}>مهام اليوم</div>
+          <div className="space-y-2">
+            {todayActive.map(task=>{
+              const taskEmps=task.assigned_to?employees.filter(e=>e.id===task.assigned_to):attendees;
+              const doneIds=new Set(completions.filter(c=>c.task_id===task.id&&c.completed_date===today).map(c=>c.employee_id));
+              const doneCount=doneIds.size,total=taskEmps.length,allDone=doneCount>=total&&total>0;
+              return (
+                <div key={task.id} className="flex items-center gap-3 py-2 px-3 rounded-xl"
+                  style={{background:allDone?'var(--ok-bg)':'var(--edit-bg)'}}>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold truncate" style={{color:C.txt,textDecoration:allDone?'line-through':'none',opacity:allDone?.6:1}}>{task.title}</div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {taskEmps.map(emp=>{
+                      const done=doneIds.has(emp.id);
+                      return (
+                        <div key={emp.id} className="w-5 h-5 rounded-full flex items-center justify-center text-white"
+                          style={{background:done?emp.color_hex:emp.color_hex+'40',border:`1.5px solid ${done?emp.color_hex:C.border}`,fontSize:8,fontWeight:800}}>
+                          {done?'✓':emp.name.charAt(0)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="text-xs font-bold" style={{color:allDone?C.ok:C.txt,opacity:allDone?1:.4}}>{doneCount}/{total}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {!loaded&&<div className="text-center py-4 text-sm" style={{color:C.txt,opacity:.4}}>جاري التحميل...</div>}
+      {loaded&&tasks.length>0&&(
+        <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card}}>
+          {tasks.map((task,idx)=>(
+            <div key={task.id}>
+              {idx>0&&<div style={{height:1,background:C.border}}/>}
+              <div className="flex items-center gap-3 px-4 py-3" style={{opacity:task.is_active?1:.45}}>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold truncate" style={{color:C.txt}}>{task.title}</div>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="text-xs px-1.5 py-0.5 rounded-md font-semibold"
+                      style={{background:'var(--edit-bg)',color:C.primary,fontSize:'10px'}}>
+                      {recLbl(task)}
+                    </span>
+                    {task.assigned_to&&(
+                      <span className="text-xs" style={{color:C.txt,opacity:.45}}>
+                        {employees.find(e=>e.id===task.assigned_to)?.name||''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button onClick={()=>toggleTask(task)}
+                  className="w-9 h-5 rounded-full relative transition-colors"
+                  style={{background:task.is_active?C.ok:'var(--muted)'}}>
+                  <div className="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all"
+                    style={{left:task.is_active?'calc(100% - 1.125rem)':'0.125rem'}}/>
+                </button>
+                <button onClick={()=>deleteTask(task.id)} className="p-1.5 rounded-lg" style={{background:'var(--err-bg)'}}>
+                  <Ic n="trash" s={13} c={C.err}/>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {loaded&&tasks.length===0&&!showAdd&&(
+        <div className="rounded-2xl p-6 text-center text-sm" style={{background:C.card,color:C.txt,opacity:.4}}>لا توجد مهام بعد</div>
+      )}
+    </div>
+  );
+}
+
 // ── ADMIN APP SETTINGS ────────────────────────────────────────────────────────
-function AdminSettingsView({settings,onRefresh}) {
+function AdminSettingsView({settings,onRefresh,me,employees}) {
   const [boxyKey,setBoxyKey]=useState('');
   const [boxySecret,setBoxySecret]=useState('');
   const [saving,setSaving]=useState(false);
@@ -4548,6 +4577,9 @@ function AdminSettingsView({settings,onRefresh}) {
   const [showSecret,setShowSecret]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [boxyOpen,setBoxyOpen]=useState(false);
+  const [notifOpen,setNotifOpen]=useState(false);
+  const [auditOpen,setAuditOpen]=useState(false);
+  const [tasksOpen,setTasksOpen]=useState(false);
 
   useEffect(()=>{
     (async()=>{
@@ -4680,6 +4712,66 @@ function AdminSettingsView({settings,onRefresh}) {
           <BoxyInspect/>
         </>
       )}
+
+      {/* Notifications */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setNotifOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <Ic n="bell" s={18} c={C.primary}/>
+            </div>
+            <span className="font-bold text-sm" style={{color:C.txt}}>الإشعارات</span>
+          </div>
+          <Ic n={notifOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
+        {notifOpen&&(
+          <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
+            <div className="pt-3"><NotificationSettingsView me={me}/></div>
+          </div>
+        )}
+      </div>
+
+      {/* Audit Log */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setAuditOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <Ic n="clock" s={18} c={C.primary}/>
+            </div>
+            <span className="font-bold text-sm" style={{color:C.txt}}>سجل الحضور</span>
+          </div>
+          <Ic n={auditOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
+        {auditOpen&&(
+          <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
+            <div className="pt-3"><AuditLogView employees={employees}/></div>
+          </div>
+        )}
+      </div>
+
+      {/* Task Management */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setTasksOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <Ic n="task" s={18} c={C.primary}/>
+            </div>
+            <span className="font-bold text-sm" style={{color:C.txt}}>إدارة المهام</span>
+          </div>
+          <Ic n={tasksOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
+        {tasksOpen&&(
+          <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
+            <div className="pt-3"><AdminTaskSection employees={employees}/></div>
+          </div>
+        )}
+      </div>
 
       {/* General Settings */}
       {settings&&(
@@ -6345,9 +6437,9 @@ function StatsView() {
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
 function App() {
   const [session,setSession]=useState(undefined);
-  const [me,setMe]=useState(null);
+  const [me,setMe]=useState(()=>{try{const c=localStorage.getItem('stacks_me');return c?JSON.parse(c):null;}catch{return null;}});
   const [loadingData,setLoadingData]=useState(false);
-  const [employees,setEmployees]=useState([]);
+  const [employees,setEmployees]=useState(()=>{try{const c=localStorage.getItem('stacks_employees');return c?JSON.parse(c):[];}catch{return [];}});
   const [settings,setSettings]=useState(null);
   const [tab,setTab]=useState('calendar');
   const [dark,setDark]=useState(()=>localStorage.getItem('dark')==='1');
@@ -6366,12 +6458,12 @@ function App() {
     sb.auth.getSession().then(({data:{session:s}})=>{
       setSession(s??null);
       if(s){setLoadingData(true);loadData(s);}
-      else{setLoadingData(false);}
+      else{setLoadingData(false);setMe(null);setEmployees([]);try{localStorage.removeItem('stacks_me');localStorage.removeItem('stacks_employees');}catch{}}
     });
     const {data:{subscription}}=sb.auth.onAuthStateChange((event,s)=>{
       setSession(s??null);
       if(event==='SIGNED_IN'){setLoadingData(true);loadData(s);}
-      else if(event==='SIGNED_OUT'){setMe(null);setEmployees([]);setLoadingData(false);}
+      else if(event==='SIGNED_OUT'){setMe(null);setEmployees([]);setLoadingData(false);try{localStorage.removeItem('stacks_me');localStorage.removeItem('stacks_employees');}catch{}}
     });
     return ()=>subscription.unsubscribe();
   },[]);
@@ -6386,6 +6478,7 @@ function App() {
     const myEmp=all.find(e=>e.auth_user_id===s.user.id)||null;
     setMe(myEmp);
     setSettings(sets);
+    try{localStorage.setItem('stacks_me',JSON.stringify(myEmp));localStorage.setItem('stacks_employees',JSON.stringify(all));}catch{}
     setLoadingData(false);
     // Show whats-new popup once per version
     const WN_KEY='stacks_wn_v3';
@@ -6408,7 +6501,7 @@ function App() {
     setMe(null); setSession(null); setTab('calendar'); setAttendanceBanner(false);
   };
 
-  if(session===undefined || loadingData) return (
+  if(session===undefined && !me) return (
     <div className="min-h-screen flex items-center justify-center" style={{background:C.bg}}>
       <div className="text-center">
         <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center font-black text-xl text-white" style={{background:C.primary}}>S</div>
@@ -6426,8 +6519,6 @@ function App() {
     ...(isAdmin?[
       {id:'payslips',label:'رواتب',icon:'file'},
       {id:'employees',label:'موظفون',icon:'user'},
-      {id:'audit',label:'سجل',icon:'clock'},
-      {id:'notif',label:'إشعار',icon:'bell'},
       {id:'settings',label:'إعدادات',icon:'settings'},
     ]:[
       {id:'log',label:'سجل',icon:'clock'},
@@ -6582,10 +6673,8 @@ function App() {
         {tab==='dashboard'&&isAdmin&&<AdminDashboard employees={employees} settings={settings} me={me} onRefresh={()=>loadData(session)}/>}
         {tab==='payslips'&&isAdmin&&<PayslipsView employees={employees} settings={settings}/>}
         {tab==='employees'&&isAdmin&&<EmployeesView employees={employees} settings={settings} onRefresh={()=>loadData(session)}/>}
-        {tab==='audit'&&isAdmin&&<AuditLogView employees={employees}/>}
         {tab==='log'&&!isAdmin&&<EmpBoxkiLogView employees={employees}/>}
-        {tab==='notif'&&isAdmin&&<NotificationSettingsView me={me}/>}
-        {tab==='settings'&&isAdmin&&<AdminSettingsView settings={settings} onRefresh={()=>loadData(session)}/>}
+        {tab==='settings'&&isAdmin&&<AdminSettingsView settings={settings} onRefresh={()=>loadData(session)} me={me} employees={employees}/>}
         {tab==='products'&&<ProductsView/>}
         {tab==='stats'&&<StatsView/>}
       </div>
