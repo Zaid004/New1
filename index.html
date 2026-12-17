@@ -307,6 +307,9 @@ const PATHS = {
   'chevron-up':'M18 15l-6-6-6 6',
   'chevron-down':'M6 9l6 6 6-6',
   box:'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12',
+  minus:'M5 12h14',
+  wallet:'M19 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM3 11h18M16 15.5h.01',
+  refresh:'M23 4v6h-6M1 20v-6h6M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15',
 };
 const Ic = ({n,s=20,c='currentColor'}) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1275,6 +1278,8 @@ function CalendarView({me,employees,isAdmin,settings}) {
           </div>
         );
       })()}
+
+      <TillSection me={me} isAdmin={isAdmin} employees={employees}/>
 
       {modal&&(
         <DayModal
@@ -4383,6 +4388,440 @@ function EmpBoxkiLogView({employees}) {
   );
 }
 
+// ── TILL SECTION (Calendar bottom) ──────────────────────────────────────────
+function TillSection({me, isAdmin, employees}) {
+  const [loading,setLoading]=useState(true);
+  const [entries,setEntries]=useState([]);
+  const [reasons,setReasons]=useState([]);
+  const [loyIncome,setLoyIncome]=useState(null);
+  const [loyLoading,setLoyLoading]=useState(false);
+  const [loyErr,setLoyErr]=useState('');
+  const [showDeduct,setShowDeduct]=useState(false);
+  const [dAmt,setDAmt]=useState('');
+  const [dReasonId,setDReasonId]=useState('');
+  const [dNotes,setDNotes]=useState('');
+  const [dBusy,setDBusy]=useState(false);
+  const [dErr,setDErr]=useState('');
+  const [showWithdraw,setShowWithdraw]=useState(false);
+  const [wAmt,setWAmt]=useState('');
+  const [wNotes,setWNotes]=useState('');
+  const [wBusy,setWBusy]=useState(false);
+  const [wErr,setWErr]=useState('');
+  const [showOpening,setShowOpening]=useState(false);
+  const [oAmt,setOAmt]=useState('');
+  const [oBusy,setOBusy]=useState(false);
+  const [oErr,setOErr]=useState('');
+  const fmtM=n=>Math.round(n).toLocaleString('ar-IQ');
+  const load=async()=>{
+    setLoading(true);
+    const [{data:ents},{data:rsns}]=await Promise.all([
+      sb.from('till_entries').select('*').order('created_at',{ascending:true}),
+      sb.from('till_reasons').select('*').eq('is_active',true).order('sort_order',{ascending:true}),
+    ]);
+    const e=ents||[];
+    setEntries(e);
+    setReasons(rsns||[]);
+    setLoading(false);
+    return e;
+  };
+  const fetchLoy=async(ents)=>{
+    const ed=ents||entries;
+    const opens=ed.filter(e=>e.type==='opening');
+    if(!opens.length)return;
+    const from=new Date(opens[0].created_at).toISOString();
+    const to=new Date().toISOString();
+    setLoyLoading(true);setLoyErr('');
+    try{
+      const {data:{session}}=await sb.auth.getSession();
+      const res=await fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+        body:JSON.stringify({mode:'till_cash',from,to}),
+      });
+      const d=await res.json();
+      if(d.error){setLoyErr(d.error);setLoyLoading(false);return;}
+      setLoyIncome(d);
+    }catch(e){setLoyErr(e.message);}
+    setLoyLoading(false);
+  };
+  useEffect(()=>{
+    load().then(ents=>{if(isAdmin&&ents.some(e=>e.type==='opening'))fetchLoy(ents);});
+  },[]);
+  const openingTotal=entries.filter(e=>e.type==='opening').reduce((s,e)=>s+Number(e.amount),0);
+  const deductTotal=entries.filter(e=>e.type==='employee_deduction').reduce((s,e)=>s+Number(e.amount),0);
+  const withdrawTotal=entries.filter(e=>e.type==='admin_withdrawal').reduce((s,e)=>s+Number(e.amount),0);
+  const loyTotal=loyIncome?.total??0;
+  const balance=openingTotal+loyTotal-deductTotal-withdrawTotal;
+  const hasOpening=entries.some(e=>e.type==='opening');
+  const submitDeduct=async()=>{
+    const amt=parseFloat(dAmt);
+    if(!amt||amt<=0){setDErr('أدخل مبلغ صحيح');return;}
+    if(!dReasonId){setDErr('اختر سبباً');return;}
+    setDBusy(true);setDErr('');
+    try{
+      const rName=reasons.find(r=>r.id===dReasonId)?.name||'';
+      const {error}=await sb.from('till_entries').insert({type:'employee_deduction',amount:amt,reason_id:dReasonId,reason_text:rName,notes:dNotes||null,employee_id:me.id});
+      if(error){setDErr(error.message);setDBusy(false);return;}
+      const lines=[`💰 <b>نقص من الصندوق</b>`,`👤 ${me.name||me.username}`,`💵 ${fmtM(amt)} د.ع`,`📌 ${rName}`];
+      if(dNotes)lines.push(`📝 ${dNotes}`);
+      sendTelegram(lines.join('\n'));
+      setDAmt('');setDReasonId('');setDNotes('');setShowDeduct(false);
+      await load();
+    }catch(e){setDErr(e.message);}
+    setDBusy(false);
+  };
+  const submitWithdraw=async()=>{
+    const amt=parseFloat(wAmt);
+    if(!amt||amt<=0){setWErr('أدخل مبلغ صحيح');return;}
+    setWBusy(true);setWErr('');
+    try{
+      const {error}=await sb.from('till_entries').insert({type:'admin_withdrawal',amount:amt,notes:wNotes||null,employee_id:me.id});
+      if(error){setWErr(error.message);setWBusy(false);return;}
+      setWAmt('');setWNotes('');setShowWithdraw(false);
+      const ents=await load();
+      await fetchLoy(ents);
+    }catch(e){setWErr(e.message);}
+    setWBusy(false);
+  };
+  const submitOpening=async()=>{
+    const amt=parseFloat(oAmt);
+    if(isNaN(amt)||amt<0){setOErr('أدخل مبلغ صحيح');return;}
+    setOBusy(true);setOErr('');
+    try{
+      const {error}=await sb.from('till_entries').insert({type:'opening',amount:amt,employee_id:me.id,notes:'رصيد افتتاحي'});
+      if(error){setOErr(error.message);setOBusy(false);return;}
+      setOAmt('');setShowOpening(false);
+      const ents=await load();
+      if(isAdmin)fetchLoy(ents);
+    }catch(e){setOErr(e.message);}
+    setOBusy(false);
+  };
+  if(loading)return(
+    <div className="mt-4 rounded-2xl p-4 text-center" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <span className="text-xs" style={{color:C.txt,opacity:.4}}>جاري تحميل الحصالة...</span>
+    </div>
+  );
+  return (
+    <div className="mt-4">
+      <div className="flex items-center gap-2 px-1 mb-3">
+        <span style={{fontSize:16,lineHeight:1}}>🏦</span>
+        <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>الحصالة</span>
+      </div>
+      <div className="rounded-2xl p-4 shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        {/* Admin: needs opening */}
+        {isAdmin&&!hasOpening&&!showOpening&&(
+          <div className="text-center py-2">
+            <p className="text-sm mb-3" style={{color:C.txt,opacity:.6}}>لم يُضبط رصيد افتتاحي للحصالة</p>
+            <button onClick={()=>setShowOpening(true)}
+              className="px-5 py-2.5 rounded-xl font-bold text-sm text-white"
+              style={{background:C.primary}}>ضبط الرصيد الافتتاحي</button>
+          </div>
+        )}
+        {/* Opening form */}
+        {showOpening&&(
+          <div className="space-y-3">
+            <p className="text-sm font-bold" style={{color:C.txt}}>الرصيد الحالي في الصندوق</p>
+            <input type="number" inputMode="numeric"
+              className="w-full rounded-xl px-4 py-3 text-sm"
+              style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+              placeholder="المبلغ (د.ع)" value={oAmt} onChange={e=>setOAmt(e.target.value)}/>
+            {oErr&&<p className="text-xs" style={{color:C.err}}>{oErr}</p>}
+            <div className="flex gap-2">
+              <button onClick={submitOpening} disabled={oBusy}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white"
+                style={{background:oBusy?'#999':C.primary}}>{oBusy?'جاري الحفظ...':'حفظ'}</button>
+              <button onClick={()=>setShowOpening(false)}
+                className="px-4 py-2.5 rounded-xl text-sm font-bold"
+                style={{background:'var(--edit-bg)',color:C.txt}}>إلغاء</button>
+            </div>
+          </div>
+        )}
+        {/* Balance display */}
+        {hasOpening&&!showOpening&&(
+          <>
+            <div className="text-center mb-4 pb-4" style={{borderBottom:`1px solid var(--border)`}}>
+              <p className="text-xs mb-1" style={{color:C.txt,opacity:.45}}>الرصيد المتوقع في الصندوق</p>
+              <p className="text-3xl font-black" style={{color:balance>=0?C.primary:C.err}}>{fmtM(Math.abs(balance))}</p>
+              <p className="text-xs" style={{color:C.txt,opacity:.35}}>دينار عراقي{balance<0?' (عجز)':''}</p>
+            </div>
+            <div className="space-y-1.5 mb-4">
+              <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                <span className="text-xs" style={{color:C.txt,opacity:.55}}>رصيد افتتاحي</span>
+                <span className="text-sm font-bold" style={{color:C.txt}}>+{fmtM(openingTotal)}</span>
+              </div>
+              {isAdmin&&(loyIncome?(
+                <div className="rounded-xl" style={{background:'var(--edit-bg)'}}>
+                  <div className="flex items-center justify-between py-1.5 px-3">
+                    <span className="text-xs" style={{color:C.txt,opacity:.55}}>دخل Loyverse (نقد+طارش)</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-bold" style={{color:C.ok}}>+{fmtM(loyIncome.total)}</span>
+                      <button onClick={()=>fetchLoy(null)} disabled={loyLoading}
+                        className="p-1 rounded-lg" style={{opacity:loyLoading?.5:1}}>
+                        <Ic n="refresh" s={12} c={C.primary}/>
+                      </button>
+                    </div>
+                  </div>
+                  {(loyIncome.cash>0||loyIncome.tarsh>0)&&(
+                    <div className="flex gap-1.5 px-3 pb-2">
+                      {loyIncome.cash>0&&<span className="text-xs px-2 py-0.5 rounded-lg" style={{background:C.card,color:C.txt,opacity:.65}}>نقد: {fmtM(loyIncome.cash)}</span>}
+                      {loyIncome.tarsh>0&&<span className="text-xs px-2 py-0.5 rounded-lg" style={{background:C.card,color:C.txt,opacity:.65}}>طارش: {fmtM(loyIncome.tarsh)}</span>}
+                    </div>
+                  )}
+                </div>
+              ):(
+                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                  <span className="text-xs" style={{color:C.txt,opacity:.45}}>دخل Loyverse</span>
+                  <button onClick={()=>fetchLoy(null)} disabled={loyLoading}
+                    className="text-xs px-3 py-1 rounded-lg font-bold text-white"
+                    style={{background:loyLoading?'#999':C.primary}}>
+                    {loyLoading?'جاري الجلب...':'جلب البيانات'}
+                  </button>
+                </div>
+              ))}
+              {loyErr&&<p className="text-xs px-1" style={{color:C.err}}>{loyErr}</p>}
+              {deductTotal>0&&(
+                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                  <span className="text-xs" style={{color:C.txt,opacity:.55}}>مصروفات الموظفين</span>
+                  <span className="text-sm font-bold" style={{color:C.err}}>-{fmtM(deductTotal)}</span>
+                </div>
+              )}
+              {withdrawTotal>0&&(
+                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                  <span className="text-xs" style={{color:C.txt,opacity:.55}}>مسحوبات الإدارة</span>
+                  <span className="text-sm font-bold" style={{color:C.err}}>-{fmtM(withdrawTotal)}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={()=>{setDErr('');setShowDeduct(true);}}
+                className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+                style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
+                <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
+              </button>
+              {isAdmin&&(
+                <button onClick={()=>{setWErr('');setShowWithdraw(true);}}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 text-white"
+                  style={{background:C.primary}}>
+                  <Ic n="wallet" s={14} c='#fff'/>سحب الدخل
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {!isAdmin&&!hasOpening&&!showOpening&&(
+          <p className="text-xs text-center py-2" style={{color:C.txt,opacity:.4}}>الحصالة غير مفعّلة بعد</p>
+        )}
+      </div>
+      {/* Deduct modal */}
+      {showDeduct&&(
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4"
+          style={{background:'rgba(58,47,61,0.5)'}}
+          onClick={e=>e.target===e.currentTarget&&setShowDeduct(false)}>
+          <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl mb-2" style={{background:'var(--modal-bg)'}}>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-black text-lg" style={{color:C.txt}}>نقص من الصندوق</h3>
+              <button onClick={()=>setShowDeduct(false)} className="p-2 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                <Ic n="x" s={18} c={C.txt}/></button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>المبلغ (د.ع)</label>
+                <input type="number" inputMode="numeric"
+                  className="w-full rounded-xl px-4 py-3 text-sm"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="مثال: 5000" value={dAmt} onChange={e=>setDAmt(e.target.value)}/>
+              </div>
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>السبب</label>
+                <div className="flex flex-wrap gap-2">
+                  {reasons.map(r=>(
+                    <button key={r.id} onClick={()=>setDReasonId(r.id)}
+                      className="px-3 py-1.5 rounded-xl text-sm font-bold"
+                      style={{background:dReasonId===r.id?C.primary:'var(--btn-unsel)',color:dReasonId===r.id?'#fff':C.txt}}>
+                      {r.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>ملاحظات (اختياري)</label>
+                <input type="text"
+                  className="w-full rounded-xl px-4 py-3 text-sm"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="تفاصيل..." value={dNotes} onChange={e=>setDNotes(e.target.value)}/>
+              </div>
+              {dErr&&<p className="text-xs" style={{color:C.err}}>{dErr}</p>}
+              <button onClick={submitDeduct} disabled={dBusy}
+                className="w-full py-3 rounded-xl font-black text-white"
+                style={{background:dBusy?'#999':C.err}}>
+                {dBusy?'جاري الحفظ...':'تأكيد النقص'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Withdraw modal (admin) */}
+      {showWithdraw&&(
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4"
+          style={{background:'rgba(58,47,61,0.5)'}}
+          onClick={e=>e.target===e.currentTarget&&setShowWithdraw(false)}>
+          <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl mb-2" style={{background:'var(--modal-bg)'}}>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-black text-lg" style={{color:C.txt}}>سحب الدخل</h3>
+              <button onClick={()=>setShowWithdraw(false)} className="p-2 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                <Ic n="x" s={18} c={C.txt}/></button>
+            </div>
+            <div className="space-y-4">
+              <div className="p-3 rounded-xl text-center" style={{background:'var(--edit-bg)'}}>
+                <p className="text-xs mb-1" style={{color:C.txt,opacity:.45}}>الرصيد الحالي المتوقع</p>
+                <p className="text-2xl font-black" style={{color:C.primary}}>{fmtM(balance)}</p>
+                <p className="text-xs" style={{color:C.txt,opacity:.35}}>د.ع</p>
+              </div>
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>المبلغ المسحوب (د.ع)</label>
+                <input type="number" inputMode="numeric"
+                  className="w-full rounded-xl px-4 py-3 text-sm"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="مثال: 100000" value={wAmt} onChange={e=>setWAmt(e.target.value)}/>
+                {wAmt&&!isNaN(parseFloat(wAmt))&&parseFloat(wAmt)>0&&(
+                  <p className="text-xs mt-1 px-1" style={{color:C.txt,opacity:.45}}>
+                    متبقي في الصندوق بعد السحب: {fmtM(balance-parseFloat(wAmt))} د.ع
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>ملاحظات (اختياري)</label>
+                <input type="text"
+                  className="w-full rounded-xl px-4 py-3 text-sm"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="تفاصيل السحب..." value={wNotes} onChange={e=>setWNotes(e.target.value)}/>
+              </div>
+              {wErr&&<p className="text-xs" style={{color:C.err}}>{wErr}</p>}
+              <button onClick={submitWithdraw} disabled={wBusy}
+                className="w-full py-3 rounded-xl font-black text-white"
+                style={{background:wBusy?'#999':C.primary}}>
+                {wBusy?'جاري الحفظ...':'تأكيد السحب'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── TILL REASONS SECTION (Admin Settings) ────────────────────────────────────
+function TillReasonsSection() {
+  const [reasons,setReasons]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [newName,setNewName]=useState('');
+  const [adding,setAdding]=useState(false);
+  const load=async()=>{
+    setLoading(true);
+    const {data}=await sb.from('till_reasons').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:true});
+    setReasons(data||[]);
+    setLoading(false);
+  };
+  useEffect(()=>{load();},[]);
+  const addReason=async()=>{
+    if(!newName.trim())return;
+    setAdding(true);
+    await sb.from('till_reasons').insert({name:newName.trim(),is_active:true,sort_order:reasons.length});
+    setNewName('');
+    await load();
+    setAdding(false);
+  };
+  const toggleReason=async(r)=>{
+    await sb.from('till_reasons').update({is_active:!r.is_active}).eq('id',r.id);
+    await load();
+  };
+  const deleteReason=async(id)=>{
+    await sb.from('till_reasons').delete().eq('id',id);
+    await load();
+  };
+  if(loading)return<div className="py-4 text-center text-xs" style={{color:C.txt,opacity:.4}}>جاري التحميل...</div>;
+  return(
+    <div className="pt-3 space-y-2">
+      <p className="text-xs" style={{color:C.txt,opacity:.5}}>أسباب مصروفات الصندوق — تظهر للموظف عند تسجيل نقص</p>
+      {reasons.map(r=>(
+        <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl"
+          style={{background:'var(--edit-bg)'}}>
+          <span className="text-sm flex-1" style={{color:C.txt,opacity:r.is_active?1:.4}}>{r.name}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={()=>toggleReason(r)}
+              className="text-xs px-2 py-1 rounded-lg"
+              style={{background:r.is_active?'var(--ok-bg)':'var(--err-bg)',color:r.is_active?C.ok:C.err}}>
+              {r.is_active?'فعّال':'معطّل'}
+            </button>
+            <button onClick={()=>deleteReason(r.id)} className="p-1.5 rounded-lg" style={{background:'var(--err-bg)'}}>
+              <Ic n="trash" s={14} c={C.err}/>
+            </button>
+          </div>
+        </div>
+      ))}
+      <div className="flex gap-2 pt-1">
+        <input type="text"
+          className="flex-1 rounded-xl px-3 py-2.5 text-sm"
+          style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+          placeholder="سبب جديد..." value={newName}
+          onChange={e=>setNewName(e.target.value)}
+          onKeyDown={e=>e.key==='Enter'&&addReason()}/>
+        <button onClick={addReason} disabled={adding||!newName.trim()}
+          className="px-4 py-2.5 rounded-xl font-bold text-sm text-white"
+          style={{background:adding||!newName.trim()?'#999':C.primary}}>
+          <Ic n="plus" s={16} c='#fff'/>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── TILL HISTORY SECTION (Admin Settings) ────────────────────────────────────
+function TillHistorySection({employees}) {
+  const [entries,setEntries]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const load=async()=>{
+    setLoading(true);
+    const {data}=await sb.from('till_entries').select('*').order('created_at',{ascending:false}).limit(60);
+    setEntries(data||[]);
+    setLoading(false);
+  };
+  useEffect(()=>{load();},[]);
+  const fmtM=n=>Math.round(n).toLocaleString('ar-IQ');
+  const fmtDt=ts=>{
+    const d=new Date(new Date(ts).getTime()+3*3600000);
+    return `${d.toISOString().slice(0,10)} ${d.toISOString().slice(11,16)}`;
+  };
+  const typeLbl=t=>({opening:'رصيد افتتاحي',admin_withdrawal:'سحب إدارة',employee_deduction:'نقص موظف'}[t]||t);
+  const typeCl=t=>t==='opening'?C.primary:C.err;
+  const typeSign=t=>t==='opening'?'+':'-';
+  const empN=id=>employees.find(e=>e.id===id)?.name||'';
+  if(loading)return<div className="py-4 text-center text-xs" style={{color:C.txt,opacity:.4}}>جاري التحميل...</div>;
+  if(!entries.length)return<div className="py-4 text-center text-xs" style={{color:C.txt,opacity:.4}}>لا يوجد سجلات</div>;
+  return(
+    <div className="pt-3 space-y-2">
+      {entries.map(e=>(
+        <div key={e.id} className="px-3 py-2.5 rounded-xl" style={{background:'var(--edit-bg)'}}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <span className="text-xs font-bold" style={{color:typeCl(e.type)}}>{typeLbl(e.type)}</span>
+              {e.reason_text&&<span className="text-xs mr-1" style={{color:C.txt,opacity:.5}}> — {e.reason_text}</span>}
+              {e.employee_id&&<p className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>👤 {empN(e.employee_id)}</p>}
+              {e.notes&&<p className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>📝 {e.notes}</p>}
+            </div>
+            <div className="text-right flex-shrink-0">
+              <span className="text-sm font-black" style={{color:typeCl(e.type)}}>
+                {typeSign(e.type)}{fmtM(e.amount)}
+              </span>
+              <p className="text-xs" style={{color:C.txt,opacity:.35}}>{fmtDt(e.created_at)}</p>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── ADMIN TASK SECTION ────────────────────────────────────────────────────────
 function AdminTaskSection({employees}) {
   const empOnly=employees.filter(e=>e.role!=='admin');
@@ -4580,6 +5019,8 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
   const [notifOpen,setNotifOpen]=useState(false);
   const [auditOpen,setAuditOpen]=useState(false);
   const [tasksOpen,setTasksOpen]=useState(false);
+  const [tillOpen,setTillOpen]=useState(false);
+  const [tillHistOpen,setTillHistOpen]=useState(false);
 
   useEffect(()=>{
     (async()=>{
@@ -4769,6 +5210,44 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
         {tasksOpen&&(
           <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
             <div className="pt-3"><AdminTaskSection employees={employees}/></div>
+          </div>
+        )}
+      </div>
+
+      {/* Till Reasons */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setTillOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)',fontSize:18}}>🏦</div>
+            <span className="font-bold text-sm" style={{color:C.txt}}>الحصالة — أسباب المصروفات</span>
+          </div>
+          <Ic n={tillOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
+        {tillOpen&&(
+          <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
+            <TillReasonsSection/>
+          </div>
+        )}
+      </div>
+
+      {/* Till History */}
+      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+        <button onClick={()=>setTillHistOpen(o=>!o)}
+          className="w-full flex items-center justify-between px-5 py-4"
+          style={{background:'transparent'}}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <Ic n="clock" s={18} c={C.primary}/>
+            </div>
+            <span className="font-bold text-sm" style={{color:C.txt}}>سجل الحصالة</span>
+          </div>
+          <Ic n={tillHistOpen?'chU':'chD'} s={16} c={C.primary}/>
+        </button>
+        {tillHistOpen&&(
+          <div className="px-4 pb-4" style={{borderTop:`1px solid var(--border)`}}>
+            <TillHistorySection employees={employees}/>
           </div>
         )}
       </div>

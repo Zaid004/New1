@@ -569,6 +569,62 @@ Deno.serve(async (req) => {
     } catch (e) { return json({ error: (e as Error).message }, 500); }
   }
 
+  // ── MODE: till cash (cash + طارش totals for date range) ──────────────────────
+  if (mode === 'till_cash') {
+    const { from, to } = body;
+    if (!from || !to) return json({ error: 'from و to مطلوبان' }, 400);
+
+    type TillReceipt = {
+      receipt_number: string;
+      receipt_type: string;
+      refund_for?: string;
+      payments: { name: string; money_amount: number }[];
+    };
+    const allReceipts: TillReceipt[] = [];
+    let cursor: string | null = null;
+
+    try {
+      do {
+        const params = new URLSearchParams({ created_at_min: from, created_at_max: to, limit: '250' });
+        if (cursor) params.set('cursor', cursor);
+        const res = await fetch(`https://api.loyverse.com/v1.0/receipts?${params}`, {
+          headers: { Authorization: `Bearer ${loyToken}` },
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          return json({ error: (err as { errors?: { message: string }[] })?.errors?.[0]?.message ?? `Loyverse ${res.status}` }, 502);
+        }
+        const data = await res.json() as { receipts: TillReceipt[]; cursor?: string };
+        allReceipts.push(...(data.receipts ?? []));
+        cursor = data.cursor ?? null;
+      } while (cursor);
+
+      const saleNumbers = new Set<string>();
+      let cashTotal = 0, tarshTotal = 0;
+
+      for (const r of allReceipts) {
+        if (r.receipt_type !== 'SALE') continue;
+        saleNumbers.add(r.receipt_number);
+        for (const p of r.payments ?? []) {
+          if (p.name === 'cash') cashTotal += p.money_amount ?? 0;
+          else if (p.name === 'طارش') tarshTotal += p.money_amount ?? 0;
+        }
+      }
+      for (const r of allReceipts) {
+        if (r.receipt_type !== 'REFUND') continue;
+        if (r.refund_for && !saleNumbers.has(r.refund_for)) continue;
+        for (const p of r.payments ?? []) {
+          if (p.name === 'cash') cashTotal -= Math.abs(p.money_amount ?? 0);
+          else if (p.name === 'طارش') tarshTotal -= Math.abs(p.money_amount ?? 0);
+        }
+      }
+
+      return json({ cash: Math.round(cashTotal), tarsh: Math.round(tarshTotal), total: Math.round(cashTotal + tarshTotal) });
+    } catch (e) {
+      return json({ error: (e as Error).message }, 500);
+    }
+  }
+
   // ── MODE: monthly sales (default) ──────────────────────────────────────────
   const { month } = body;
   if (!month || !/^\d{4}-\d{2}$/.test(month)) {
