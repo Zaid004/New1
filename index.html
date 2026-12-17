@@ -4397,7 +4397,7 @@ function NumPadInput({value, onChange, placeholder='أدخل المبلغ'}) {
     if(value.length>=9)return;
     onChange(value+k);
   };
-  const disp=value?parseInt(value).toLocaleString('en-US'):'';
+  const disp=value?String(parseInt(value)).replace(/\B(?=(\d{3})+(?!\d))/g,','):'';
   return(
     <div>
       <div onClick={()=>setActive(a=>!a)}
