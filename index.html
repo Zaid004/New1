@@ -4504,7 +4504,7 @@ function TillSection({me, isAdmin, employees}) {
   return (
     <div className="mt-4">
       <div className="flex items-center gap-2 px-1 mb-3">
-        <span style={{fontSize:16,lineHeight:1}}>🏦</span>
+        <Ic n="wallet" s={16} c={C.primary}/>
         <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>الحصالة</span>
       </div>
       <div className="rounded-2xl p-4 shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
@@ -5220,7 +5220,9 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)',fontSize:18}}>🏦</div>
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+              <Ic n="wallet" s={18} c={C.primary}/>
+            </div>
             <span className="font-bold text-sm" style={{color:C.txt}}>الحصالة — أسباب المصروفات</span>
           </div>
           <Ic n={tillOpen?'chU':'chD'} s={16} c={C.primary}/>
