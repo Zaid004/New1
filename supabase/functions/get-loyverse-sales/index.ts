@@ -405,7 +405,9 @@ Deno.serve(async (req) => {
     const { debug } = body as { debug?: boolean };
     try {
       // 1. Fetch all items (name + variant prices)
-      type Variant = { id: string; default_price: number; cost: number; sku?: string };
+      // Loyverse may store prices in variant.default_price OR variant.prices[].price (per-store)
+      type VariantPrice = { store_id: string; price: number };
+      type Variant = { id: string; default_price?: number | null; cost?: number; sku?: string; prices?: VariantPrice[] };
       type Item = { id: string; item_name: string; variants: Variant[] };
       const itemPriceMap: Record<string, number> = {};
       let iCursor: string | null = null;
@@ -428,7 +430,11 @@ Deno.serve(async (req) => {
         for (const item of data.items ?? []) {
           for (const v of item.variants ?? []) {
             totalVariants++;
-            const price = v.default_price ?? 0;
+            // Try default_price first; fall back to first per-store price if 0/null
+            let price = v.default_price ?? 0;
+            if (price <= 0 && v.prices?.length) {
+              price = v.prices.find(p => (p.price ?? 0) > 0)?.price ?? 0;
+            }
             itemPriceMap[v.id] = price;
             if (price > 0) variantsWithPrice++;
             if (sampleVariants.length < 5) sampleVariants.push({ id: v.id, price, name: item.item_name });
