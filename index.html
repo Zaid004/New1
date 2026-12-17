@@ -4446,7 +4446,7 @@ function TillSection({me, isAdmin, employees}) {
   const [oAmt,setOAmt]=useState('');
   const [oBusy,setOBusy]=useState(false);
   const [oErr,setOErr]=useState('');
-  const fmtM=n=>Math.round(n).toLocaleString('ar-IQ');
+  const fmtM=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const load=async()=>{
     setLoading(true);
     const [{data:ents},{data:rsns}]=await Promise.all([
@@ -4811,7 +4811,7 @@ function TillHistorySection({employees}) {
     setLoading(false);
   };
   useEffect(()=>{load();},[]);
-  const fmtM=n=>Math.round(n).toLocaleString('ar-IQ');
+  const fmtM=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const fmtDt=ts=>{
     const d=new Date(new Date(ts).getTime()+3*3600000);
     return `${d.toISOString().slice(0,10)} ${d.toISOString().slice(11,16)}`;
