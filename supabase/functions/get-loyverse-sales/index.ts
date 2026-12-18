@@ -601,25 +601,30 @@ Deno.serve(async (req) => {
 
       const saleNumbers = new Set<string>();
       let cashTotal = 0, tarshTotal = 0;
+      const isCash = (name: string) => ['cash','نقد','كاش','نقدي'].includes((name ?? '').toLowerCase().trim());
+      const isTarsh = (name: string) => (name ?? '').trim() === 'طارش';
 
       for (const r of allReceipts) {
         if (r.receipt_type !== 'SALE') continue;
         saleNumbers.add(r.receipt_number);
         for (const p of r.payments ?? []) {
-          if (p.name === 'cash') cashTotal += p.money_amount ?? 0;
-          else if (p.name === 'طارش') tarshTotal += p.money_amount ?? 0;
+          if (isCash(p.name)) cashTotal += p.money_amount ?? 0;
+          else if (isTarsh(p.name)) tarshTotal += p.money_amount ?? 0;
         }
       }
       for (const r of allReceipts) {
         if (r.receipt_type !== 'REFUND') continue;
         if (r.refund_for && !saleNumbers.has(r.refund_for)) continue;
         for (const p of r.payments ?? []) {
-          if (p.name === 'cash') cashTotal -= Math.abs(p.money_amount ?? 0);
-          else if (p.name === 'طارش') tarshTotal -= Math.abs(p.money_amount ?? 0);
+          if (isCash(p.name)) cashTotal -= Math.abs(p.money_amount ?? 0);
+          else if (isTarsh(p.name)) tarshTotal -= Math.abs(p.money_amount ?? 0);
         }
       }
 
-      return json({ cash: Math.round(cashTotal), tarsh: Math.round(tarshTotal), total: Math.round(cashTotal + tarshTotal) });
+      // Collect unique payment names for debugging
+      const payNames = new Set<string>();
+      for (const r of allReceipts) for (const p of r.payments ?? []) payNames.add(p.name ?? '');
+      return json({ cash: Math.round(cashTotal), tarsh: Math.round(tarshTotal), total: Math.round(cashTotal + tarshTotal), _pay_names: [...payNames] });
     } catch (e) {
       return json({ error: (e as Error).message }, 500);
     }
