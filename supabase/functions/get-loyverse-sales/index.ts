@@ -16,14 +16,19 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
-  // ── Verify user ────────────────────────────────────────────────────────────
+  // verify_jwt:true means the gateway already validated the JWT.
+  // Decode it locally to get the user ID (no extra network call).
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
   const token = req.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
-  const { data: { user }, error: authErr } = await supabase.auth.getUser(token);
-  if (authErr || !user) return json({ error: 'غير مصرح' }, 401);
+  let userId: string | null = null;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    userId = payload.sub ?? null;
+  } catch { /* invalid token */ }
+  if (!userId) return json({ error: 'غير مصرح' }, 401);
 
   // ── Loyverse token ─────────────────────────────────────────────────────────
   const loyToken = Deno.env.get('LOYVERSE_TOKEN');
