@@ -3785,7 +3785,7 @@ function EmployeesView({employees, settings, onRefresh}) {
     {hex:'#8B5E0A',name:'كهرماني',newUntil:'2026-09-07'},
   ];
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({name:'',username:'',password:'',color_hex:'#A8825B',role:'employee',loyverse_pos_name:'',can_attend:false});
+  const [form, setForm] = useState({name:'',username:'',password:'',color_hex:'#A8825B',role:'employee',loyverse_pos_name:'',can_attend:false,can_see_till:false});
   const [resetTarget, setResetTarget] = useState(null);
   const [newPass, setNewPass] = useState('');
   const [editTarget, setEditTarget] = useState(null);
@@ -3826,7 +3826,7 @@ function EmployeesView({employees, settings, onRefresh}) {
     setBusy(false);
     if(res.error){ flash(res.error, false); return; }
     flash('تم إضافة الموظف بنجاح');
-    setForm({name:'',username:'',password:'',color_hex:'#A8825B',role:'employee',loyverse_pos_name:'',can_attend:false});
+    setForm({name:'',username:'',password:'',color_hex:'#A8825B',role:'employee',loyverse_pos_name:'',can_attend:false,can_see_till:false});
     setShowAdd(false);
     onRefresh();
   };
@@ -3853,7 +3853,7 @@ function EmployeesView({employees, settings, onRefresh}) {
 
   const openEdit = emp => {
     setEditTarget(emp);
-    setEditForm({name: emp.name, username: emp.username||'', color_hex: emp.color_hex, role: emp.role, loyverse_pos_name: emp.loyverse_pos_name||'', can_attend: emp.can_attend??false, avatar_id: emp.avatar_id??null});
+    setEditForm({name: emp.name, username: emp.username||'', color_hex: emp.color_hex, role: emp.role, loyverse_pos_name: emp.loyverse_pos_name||'', can_attend: emp.can_attend??false, can_see_till: emp.can_see_till??false, avatar_id: emp.avatar_id??null});
   };
 
   const saveEdit = async () => {
@@ -3902,6 +3902,7 @@ function EmployeesView({employees, settings, onRefresh}) {
               <div className="text-xs flex items-center flex-wrap gap-1" style={{color:C.txt,opacity:.45}}>
                 <span>{emp.username ? `@${emp.username}` : ''} · {emp.role==='admin'?'مدير':'موظف'}{emp.loyverse_pos_name ? ` · POS: ${emp.loyverse_pos_name}` : ''}</span>
                 {emp.can_attend&&<span className="text-xs font-bold px-1.5 py-0.5 rounded-full" style={{background:'var(--ok-bg)',color:C.ok,opacity:1}}>حضور فعال</span>}
+                {emp.can_see_till&&<span className="text-xs font-bold px-1.5 py-0.5 rounded-full" style={{background:'var(--edit-bg)',color:C.primary,opacity:1}}>يرى الحصالة</span>}
               </div>
             </div>
           </div>
@@ -4002,6 +4003,18 @@ function EmployeesView({employees, settings, onRefresh}) {
               style={{background:form.can_attend?C.ok:'#ccc'}}>
               <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
                 style={{left:form.can_attend?'calc(100% - 1.375rem)':'0.125rem'}}/>
+            </button>
+          </div>
+          <div className="flex items-center justify-between p-3 rounded-xl" style={{background:C.soft}}>
+            <div>
+              <div className="text-sm font-semibold" style={{color:C.txt}}>يرى رصيد الحصالة</div>
+              <div className="text-xs" style={{color:C.txt,opacity:.5}}>يظهر له المبلغ الكامل مع مبيعات Loyverse</div>
+            </div>
+            <button onClick={()=>setForm(p=>({...p,can_see_till:!p.can_see_till}))}
+              className="w-12 h-6 rounded-full transition-colors relative"
+              style={{background:form.can_see_till?C.primary:'#ccc'}}>
+              <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
+                style={{left:form.can_see_till?'calc(100% - 1.375rem)':'0.125rem'}}/>
             </button>
           </div>
           <button onClick={addEmployee} disabled={busy}
@@ -4156,6 +4169,18 @@ function EmployeesView({employees, settings, onRefresh}) {
                 style={{background:editForm.can_attend?C.ok:'#ccc'}}>
                 <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
                   style={{left:editForm.can_attend?'calc(100% - 1.375rem)':'0.125rem'}}/>
+              </button>
+            </div>
+            <div className="flex items-center justify-between p-3 rounded-xl" style={{background:C.soft}}>
+              <div>
+                <div className="text-sm font-semibold" style={{color:C.txt}}>يرى رصيد الحصالة</div>
+                <div className="text-xs" style={{color:C.txt,opacity:.5}}>يظهر له المبلغ الكامل مع مبيعات Loyverse</div>
+              </div>
+              <button onClick={()=>setEditForm(p=>({...p,can_see_till:!p.can_see_till}))}
+                className="w-12 h-6 rounded-full transition-colors relative"
+                style={{background:editForm.can_see_till?C.primary:'#ccc'}}>
+                <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
+                  style={{left:editForm.can_see_till?'calc(100% - 1.375rem)':'0.125rem'}}/>
               </button>
             </div>
             <div className="text-xs px-1" style={{color:C.txt,opacity:.5}}>
@@ -4480,7 +4505,7 @@ function TillSection({me, isAdmin, employees}) {
     setLoyLoading(false);
   };
   useEffect(()=>{
-    load().then(ents=>{if(isAdmin&&ents.some(e=>e.type==='opening'))fetchLoy(ents);});
+    load().then(ents=>{if((isAdmin||me?.can_see_till)&&ents.some(e=>e.type==='opening'))fetchLoy(ents);});
   },[]);
   const openingTotal=entries.filter(e=>e.type==='opening').reduce((s,e)=>s+Number(e.amount),0);
   const deductTotal=entries.filter(e=>e.type==='employee_deduction').reduce((s,e)=>s+Number(e.amount),0);
@@ -4569,7 +4594,7 @@ function TillSection({me, isAdmin, employees}) {
           </div>
         )}
         {/* Balance display */}
-        {hasOpening&&!showOpening&&(
+        {hasOpening&&!showOpening&&(isAdmin||me?.can_see_till)&&(
           <>
             <div className="text-center mb-4 pb-4" style={{borderBottom:`1px solid var(--border)`}}>
               <p className="text-xs mb-1" style={{color:C.txt,opacity:.45}}>الرصيد المتوقع في الصندوق</p>
@@ -4639,6 +4664,14 @@ function TillSection({me, isAdmin, employees}) {
               )}
             </div>
           </>
+        )}
+        {/* Employee without till-view permission: just show deduct button */}
+        {hasOpening&&!showOpening&&!isAdmin&&!me?.can_see_till&&(
+          <button onClick={()=>{setDErr('');setShowDeduct(true);}}
+            className="w-full py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+            style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
+            <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
+          </button>
         )}
         {!isAdmin&&!hasOpening&&!showOpening&&(
           <p className="text-xs text-center py-2" style={{color:C.txt,opacity:.4}}>الحصالة غير مفعّلة بعد</p>

@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
 
   // ── CREATE ────────────────────────────────────────────────────────────────
   if (action === 'create') {
-    const { name, username, password, color_hex, role, loyverse_pos_name, can_attend } = body;
+    const { name, username, password, color_hex, role, loyverse_pos_name, can_attend, can_see_till } = body;
     if (!name || !username || !password) {
       return new Response(JSON.stringify({ error: 'الاسم واسم المستخدم وكلمة المرور مطلوبة' }), { status: 400, headers: corsHeaders });
     }
@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
       role: role || 'employee',
       loyverse_pos_name: loyverse_pos_name?.trim() || null,
       can_attend: can_attend === true,
+      can_see_till: can_see_till === true,
     });
     if (empErr) {
       await supabaseAdmin.auth.admin.deleteUser(newUser.user.id);
@@ -98,7 +99,7 @@ Deno.serve(async (req) => {
 
   // ── UPDATE EMPLOYEE ───────────────────────────────────────────────────────────
   if (action === 'update') {
-    const { employee_id, name, username, color_hex, role, loyverse_pos_name, can_attend } = body;
+    const { employee_id, name, username, color_hex, role, loyverse_pos_name, can_attend, can_see_till } = body;
     if (!employee_id) return new Response(JSON.stringify({ error: 'employee_id مطلوب' }), { status: 400, headers: corsHeaders });
 
     const { data: emp } = await supabaseAdmin
@@ -111,6 +112,7 @@ Deno.serve(async (req) => {
     if (role) updates.role = role;
     updates.loyverse_pos_name = loyverse_pos_name?.trim() || null;
     if (can_attend !== undefined) updates.can_attend = can_attend === true;
+    if (can_see_till !== undefined) updates.can_see_till = can_see_till === true;
 
     if (username && username.trim().toLowerCase() !== emp.username) {
       const newUsername = username.trim().toLowerCase();
