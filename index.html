@@ -4484,23 +4484,48 @@ function TillSection({me, isAdmin, employees}) {
     setLoading(false);
     return e;
   };
+  const fmtDate=d=>{
+    const dt=new Date(new Date(d).getTime()+3*3600000);
+    const ds=dt.toISOString().slice(0,10);
+    const todayDs=iraqNow().toISOString().slice(0,10);
+    if(ds===todayDs)return'اليوم';
+    const yDs=new Date(iraqNow().getTime()-86400000).toISOString().slice(0,10);
+    if(ds===yDs)return'أمس';
+    return`${dt.getDate()} ${['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][dt.getMonth()]}`;
+  };
   const fetchLoy=async(ents)=>{
     const ed=ents||entries;
     const opens=ed.filter(e=>e.type==='opening');
     if(!opens.length)return;
     const from=new Date(opens[0].created_at).toISOString();
     const to=new Date().toISOString();
+    const todayDs=iraqNow().toISOString().slice(0,10);
+    const todayFrom=new Date(`${todayDs}T00:00:00+03:00`).toISOString();
+    const todayTo=new Date(`${todayDs}T23:59:59+03:00`).toISOString();
+    const lastW=[...ed].filter(e=>e.type==='admin_withdrawal').sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];
+    const sinceFrom=lastW?new Date(lastW.created_at).toISOString():null;
     setLoyLoading(true);setLoyErr('');
     try{
       const {data:{session}}=await sb.auth.getSession();
-      const res=await fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
+      const callTill=(f,t)=>fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-        body:JSON.stringify({mode:'till_cash',from,to}),
+        body:JSON.stringify({mode:'till_cash',from:f,to:t}),
+      }).then(r=>r.json());
+      const [fullD,todayD,sinceD]=await Promise.all([
+        callTill(from,to),
+        callTill(todayFrom,todayTo),
+        sinceFrom?callTill(sinceFrom,to):Promise.resolve(null),
+      ]);
+      if(fullD.error){setLoyErr(fullD.error);setLoyLoading(false);return;}
+      const expensesSince=sinceFrom
+        ?ed.filter(e=>e.type==='employee_deduction'&&e.created_at>=lastW.created_at).reduce((s,e)=>s+Number(e.amount),0)
+        :ed.filter(e=>e.type==='employee_deduction').reduce((s,e)=>s+Number(e.amount),0);
+      setLoyIncome({
+        total:fullD.total,cash:fullD.cash,tarsh:fullD.tarsh,
+        today:{cash:todayD?.cash??0,tarsh:todayD?.tarsh??0},
+        since:sinceFrom?{cash:sinceD?.cash??0,tarsh:sinceD?.tarsh??0,expenses:expensesSince,date:lastW.created_at,amount:Number(lastW.amount)}:null,
       });
-      const d=await res.json();
-      if(d.error){setLoyErr(d.error);setLoyLoading(false);return;}
-      setLoyIncome(d);
     }catch(e){setLoyErr(e.message);}
     setLoyLoading(false);
   };
@@ -4601,60 +4626,54 @@ function TillSection({me, isAdmin, employees}) {
               <p className="text-3xl font-black" style={{color:balance>=0?C.primary:C.err}}>{fmtM(Math.abs(balance))}</p>
               <p className="text-xs" style={{color:C.txt,opacity:.35}}>دينار عراقي{balance<0?' (عجز)':''}</p>
             </div>
-            <div className="space-y-1.5 mb-4">
-              <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
-                <span className="text-xs" style={{color:C.txt,opacity:.55}}>رصيد افتتاحي</span>
-                <span className="text-sm font-bold" style={{color:C.txt}}>+{fmtM(openingTotal)}</span>
-              </div>
-              {isAdmin&&(loyIncome?(
-                <div className="rounded-xl" style={{background:'var(--edit-bg)'}}>
-                  <div className="flex items-center justify-between py-1.5 px-3">
-                    <span className="text-xs" style={{color:C.txt,opacity:.55}}>دخل Loyverse (نقد+طارش)</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold" style={{color:C.ok}}>+{fmtM(loyIncome.total)}</span>
-                      <button onClick={()=>fetchLoy(null)} disabled={loyLoading}
-                        className="p-1 rounded-lg" style={{opacity:loyLoading?.5:1}}>
-                        <Ic n="refresh" s={12} c={C.primary}/>
-                      </button>
-                    </div>
+            {loyLoading&&<p className="text-xs text-center mb-3" style={{color:C.txt,opacity:.4}}>جاري جلب بيانات Loyverse...</p>}
+            {loyErr&&<p className="text-xs mb-3 px-1" style={{color:C.err}}>{loyErr}</p>}
+            {loyIncome?(
+              <div className="space-y-2 mb-4">
+                {/* Today */}
+                <div className="rounded-xl p-3" style={{background:'var(--edit-bg)'}}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold" style={{color:C.txt}}>اليوم</span>
+                    <button onClick={()=>fetchLoy(null)} disabled={loyLoading} className="p-1 rounded-lg" style={{opacity:loyLoading?.5:1}}>
+                      <Ic n="refresh" s={12} c={C.primary}/>
+                    </button>
                   </div>
-                  {(loyIncome.cash>0||loyIncome.tarsh>0)&&(
-                    <div className="flex gap-1.5 px-3 pb-2">
-                      {loyIncome.cash>0&&<span className="text-xs px-2 py-0.5 rounded-lg" style={{background:C.card,color:C.txt,opacity:.65}}>نقد: {fmtM(loyIncome.cash)}</span>}
-                      {loyIncome.tarsh>0&&<span className="text-xs px-2 py-0.5 rounded-lg" style={{background:C.card,color:C.txt,opacity:.65}}>طارش: {fmtM(loyIncome.tarsh)}</span>}
+                  <div className="flex gap-2">
+                    <span className="flex-1 text-center py-1.5 rounded-lg text-sm font-bold" style={{background:C.card,color:C.ok}}>نقد {fmtM(loyIncome.today.cash)}</span>
+                    <span className="flex-1 text-center py-1.5 rounded-lg text-sm font-bold" style={{background:C.card,color:C.primary}}>طارش {fmtM(loyIncome.today.tarsh)}</span>
+                  </div>
+                </div>
+                {/* Since last withdrawal */}
+                {loyIncome.since?(
+                  <div className="rounded-xl p-3" style={{background:'var(--edit-bg)'}}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold" style={{color:C.txt}}>منذ آخر سحب</span>
+                      <span className="text-xs px-2 py-0.5 rounded-lg font-bold" style={{background:'var(--err-bg)',color:C.err}}>{fmtDate(loyIncome.since.date)} · -{fmtM(loyIncome.since.amount)}</span>
                     </div>
-                  )}
+                    <div className="flex gap-2 mb-1.5">
+                      <span className="flex-1 text-center py-1.5 rounded-lg text-sm font-bold" style={{background:C.card,color:C.ok}}>نقد {fmtM(loyIncome.since.cash)}</span>
+                      <span className="flex-1 text-center py-1.5 rounded-lg text-sm font-bold" style={{background:C.card,color:C.primary}}>طارش {fmtM(loyIncome.since.tarsh)}</span>
+                    </div>
+                    {loyIncome.since.expenses>0&&(
+                      <p className="text-xs text-center mt-1" style={{color:C.err,opacity:.7}}>مصروفات بعد السحب: {fmtM(loyIncome.since.expenses)} د.ع</p>
+                    )}
+                  </div>
+                ):(
+                  <div className="rounded-xl px-3 py-2 text-center" style={{background:'var(--edit-bg)'}}>
+                    <span className="text-xs" style={{color:C.txt,opacity:.4}}>لم يتم سحب أي مبلغ بعد</span>
+                  </div>
+                )}
+              </div>
+            ):(
+              !loyLoading&&(
+                <div className="mb-4">
+                  <button onClick={()=>fetchLoy(null)}
+                    className="w-full text-xs py-2.5 rounded-xl font-bold text-white"
+                    style={{background:C.primary}}>جلب بيانات Loyverse</button>
                 </div>
-              ):(
-                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
-                  <span className="text-xs" style={{color:C.txt,opacity:.45}}>دخل Loyverse</span>
-                  <button onClick={()=>fetchLoy(null)} disabled={loyLoading}
-                    className="text-xs px-3 py-1 rounded-lg font-bold text-white"
-                    style={{background:loyLoading?'#999':C.primary}}>
-                    {loyLoading?'جاري الجلب...':'جلب البيانات'}
-                  </button>
-                </div>
-              ))}
-              {loyErr&&<p className="text-xs px-1" style={{color:C.err}}>{loyErr}</p>}
-              {deductTotal>0&&(
-                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
-                  <span className="text-xs" style={{color:C.txt,opacity:.55}}>مصروفات الموظفين</span>
-                  <span className="text-sm font-bold" style={{color:C.err}}>-{fmtM(deductTotal)}</span>
-                </div>
-              )}
-              {withdrawTotal>0&&(
-                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl" style={{background:'var(--edit-bg)'}}>
-                  <span className="text-xs" style={{color:C.txt,opacity:.55}}>مسحوبات الإدارة</span>
-                  <span className="text-sm font-bold" style={{color:C.err}}>-{fmtM(withdrawTotal)}</span>
-                </div>
-              )}
-            </div>
+              )
+            )}
             <div className="flex gap-2">
-              <button onClick={()=>{setDErr('');setShowDeduct(true);}}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
-                style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
-                <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
-              </button>
               {isAdmin&&(
                 <button onClick={()=>{setWErr('');setShowWithdraw(true);}}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 text-white"
@@ -4662,6 +4681,11 @@ function TillSection({me, isAdmin, employees}) {
                   <Ic n="wallet" s={14} c='#fff'/>سحب الدخل
                 </button>
               )}
+              <button onClick={()=>{setDErr('');setShowDeduct(true);}}
+                className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+                style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
+                <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
+              </button>
             </div>
           </>
         )}
