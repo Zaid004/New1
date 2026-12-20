@@ -1225,7 +1225,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
               </div>
             </div>
             {/* مؤشر الشهر */}
-            {isCurrentMonth&&!exceeded&&(
+            {isCurrentMonth&&(
               <div className="mt-3 rounded-xl px-3 py-2.5"
                 style={{background:clr+'18',border:`1px solid ${clr}33`}}>
                 <div className="flex items-center justify-between mb-1">
