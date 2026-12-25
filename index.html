@@ -4670,7 +4670,7 @@ function TillSection({me, isAdmin, employees}) {
                           <div className="mt-1.5 rounded-lg overflow-hidden" style={{border:`1px solid ${C.border}`}}>
                             {loyIncome.since.receipts.map((r,i)=>{
                               const dt=new Date(new Date(r.created_at).getTime()+3*3600000);
-                              const timeStr=dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+                              const timeStr=dt.toISOString().slice(11,16);
                               const dateStr=fmtDate(r.created_at);
                               return(
                                 <div key={r.receipt_number} className="flex items-center justify-between px-2.5 py-1.5"
