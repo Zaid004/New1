@@ -4456,6 +4456,7 @@ function TillSection({me, isAdmin, employees}) {
   const [loyIncome,setLoyIncome]=useState(null);
   const [loyLoading,setLoyLoading]=useState(false);
   const [loyErr,setLoyErr]=useState('');
+  const [showSinceReceipts,setShowSinceReceipts]=useState(false);
   const [showDeduct,setShowDeduct]=useState(false);
   const [dAmt,setDAmt]=useState('');
   const [dReasonId,setDReasonId]=useState('');
@@ -4524,7 +4525,7 @@ function TillSection({me, isAdmin, employees}) {
       setLoyIncome({
         total:fullD.total,cash:fullD.cash,tarsh:fullD.tarsh,
         today:{cash:todayD?.cash??0,tarsh:todayD?.tarsh??0},
-        since:sinceFrom?{cash:sinceD?.cash??0,tarsh:sinceD?.tarsh??0,expenses:expensesSince,date:lastW.created_at,amount:Number(lastW.amount)}:null,
+        since:sinceFrom?{cash:sinceD?.cash??0,tarsh:sinceD?.tarsh??0,expenses:expensesSince,date:lastW.created_at,amount:Number(lastW.amount),receipts:sinceD?.receipts??[]}:null,
       });
     }catch(e){setLoyErr(e.message);}
     setLoyLoading(false);
@@ -4656,6 +4657,37 @@ function TillSection({me, isAdmin, employees}) {
                     </div>
                     {loyIncome.since.expenses>0&&(
                       <p className="text-xs text-center mt-1" style={{color:C.err,opacity:.7}}>مصروفات بعد السحب: {fmtM(loyIncome.since.expenses)} د.ع</p>
+                    )}
+                    {loyIncome.since.receipts?.length>0&&(
+                      <div className="mt-2">
+                        <button onClick={()=>setShowSinceReceipts(p=>!p)}
+                          className="w-full text-xs py-1.5 rounded-lg font-bold flex items-center justify-center gap-1"
+                          style={{background:C.card,color:C.primary}}>
+                          <Ic n={showSinceReceipts?'chevron-up':'list'} s={12} c={C.primary}/>
+                          {showSinceReceipts?'إخفاء الوصولات':`وصولات (${loyIncome.since.receipts.length})`}
+                        </button>
+                        {showSinceReceipts&&(
+                          <div className="mt-1.5 rounded-lg overflow-hidden" style={{border:`1px solid ${C.border}`}}>
+                            {loyIncome.since.receipts.map((r,i)=>{
+                              const dt=new Date(new Date(r.created_at).getTime()+3*3600000);
+                              const timeStr=dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+                              const dateStr=fmtDate(r.created_at);
+                              return(
+                                <div key={r.receipt_number} className="flex items-center justify-between px-2.5 py-1.5"
+                                  style={{background:i%2===0?C.card:'transparent',borderBottom:i<loyIncome.since.receipts.length-1?`1px solid ${C.border}`:'none'}}>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-mono" style={{color:C.txt,opacity:.5}}>{dateStr} {timeStr}</span>
+                                  </div>
+                                  <div className="flex gap-2 items-center">
+                                    {r.cash>0&&<span className="text-xs font-bold" style={{color:C.ok}}>+{fmtM(r.cash)}</span>}
+                                    {r.tarsh>0&&<span className="text-xs font-bold" style={{color:C.primary}}>ط {fmtM(r.tarsh)}</span>}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 ):(

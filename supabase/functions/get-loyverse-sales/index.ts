@@ -582,6 +582,7 @@ Deno.serve(async (req) => {
     type TillReceipt = {
       receipt_number: string;
       receipt_type: string;
+      created_at: string;
       refund_for?: string;
       payments: { name: string; money_amount: number }[];
     };
@@ -609,12 +610,20 @@ Deno.serve(async (req) => {
       const isCash = (name: string) => ['cash','نقد','كاش','نقدي'].includes((name ?? '').toLowerCase().trim());
       const isTarsh = (name: string) => (name ?? '').trim() === 'طارش';
 
+      // Per-receipt breakdown for cash/tarsh sales
+      type ReceiptDetail = { receipt_number: string; created_at: string; cash: number; tarsh: number };
+      const receiptDetails: ReceiptDetail[] = [];
+
       for (const r of allReceipts) {
         if (r.receipt_type !== 'SALE') continue;
         saleNumbers.add(r.receipt_number);
+        let rCash = 0, rTarsh = 0;
         for (const p of r.payments ?? []) {
-          if (isCash(p.name)) cashTotal += p.money_amount ?? 0;
-          else if (isTarsh(p.name)) tarshTotal += p.money_amount ?? 0;
+          if (isCash(p.name)) { cashTotal += p.money_amount ?? 0; rCash += p.money_amount ?? 0; }
+          else if (isTarsh(p.name)) { tarshTotal += p.money_amount ?? 0; rTarsh += p.money_amount ?? 0; }
+        }
+        if (rCash > 0 || rTarsh > 0) {
+          receiptDetails.push({ receipt_number: r.receipt_number, created_at: r.created_at, cash: Math.round(rCash), tarsh: Math.round(rTarsh) });
         }
       }
       for (const r of allReceipts) {
@@ -626,10 +635,13 @@ Deno.serve(async (req) => {
         }
       }
 
+      // Sort receipts newest first
+      receiptDetails.sort((a, b) => b.created_at.localeCompare(a.created_at));
+
       // Collect unique payment names for debugging
       const payNames = new Set<string>();
       for (const r of allReceipts) for (const p of r.payments ?? []) payNames.add(p.name ?? '');
-      return json({ cash: Math.round(cashTotal), tarsh: Math.round(tarshTotal), total: Math.round(cashTotal + tarshTotal), _pay_names: [...payNames] });
+      return json({ cash: Math.round(cashTotal), tarsh: Math.round(tarshTotal), total: Math.round(cashTotal + tarshTotal), receipts: receiptDetails, _pay_names: [...payNames] });
     } catch (e) {
       return json({ error: (e as Error).message }, 500);
     }
