@@ -4390,7 +4390,7 @@ function NumPadInput({value, onChange, placeholder='أدخل المبلغ'}) {
         {disp||<span style={{fontWeight:400,fontSize:'0.85rem',opacity:.45}}>{placeholder}</span>}
       </div>
       {active&&(
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <div className="mt-2 grid grid-cols-3 gap-1.5" dir="ltr">
           {['1','2','3','4','5','6','7','8','9','⌫','0','000'].map(k=>(
             <button key={k} onClick={()=>press(k)}
               className="py-3.5 rounded-xl text-lg font-bold"
