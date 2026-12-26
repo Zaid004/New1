@@ -2001,72 +2001,50 @@ function BoxkiMatcher() {
   const [boxyData,setBoxyData]=useState(null);
   const [boxyErr,setBoxyErr]=useState('');
 
-  // ── Photo verification state ──
-  const [photoStep,setPhotoStep]=useState(false);
-  const [photos,setPhotos]=useState([null,null]);
-  const [photoUploading,setPhotoUploading]=useState(false);
-  const [photoErr,setPhotoErr]=useState('');
+  // ── Till check state ──
+  const [tillStep,setTillStep]=useState(false);
+  const [tillAmt,setTillAmt]=useState('');
+  const [tillPassed,setTillPassed]=useState(false);
+  const [tillChecking,setTillChecking]=useState(false);
+  const [tillErr,setTillErr]=useState('');
 
-  const reset = () => { setLoyData(null); setLoyErr(''); setDayTotal(null); setBoxyData(null); setBoxyErr(''); };
+  const reset = () => { setLoyData(null); setLoyErr(''); setDayTotal(null); setBoxyData(null); setBoxyErr(''); setTillPassed(false); setTillErr(''); };
 
-  // Resize + encode photo to base64 JPEG (max 1200px, 85% quality)
-  const processPhoto = file => new Promise(resolve => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const MAX = 1200;
-        let w = img.width, h = img.height;
-        if (w > MAX || h > MAX) {
-          if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
-          else       { w = Math.round(w * MAX / h); h = MAX; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+  const fmtAmt=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 
-  const sendPhoto = async (session, base64, caption) => {
-    const res = await fetch(`${SUPA_URL}/functions/v1/send-telegram`, {
-      method: 'POST',
-      headers: {'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-      body: JSON.stringify({type:'photo', data:base64, caption}),
-    });
-    const json = await res.json().catch(()=>({}));
-    if (!res.ok || json.error) throw new Error(json.error || `HTTP ${res.status}`);
-  };
-
-  const needsPhotos = async () => {
-    const {data:ns} = await sb.from('notification_settings').select('photo_check_enabled').eq('id',1).maybeSingle();
-    if (ns?.photo_check_enabled === false) return false;
-    const ts = localStorage.getItem('boxki_photo_ts');
-    return !ts || Date.now() - parseInt(ts) > 3600000;
-  };
-
-  const handlePhotoUpload = async () => {
-    if (!photos[0] || !photos[1]) { setPhotoErr('يرجى رفع الصورتين أولاً'); return; }
-    setPhotoUploading(true); setPhotoErr('');
-    try {
-      const {data:{session}} = await sb.auth.getSession();
-      const {data:empRow} = await sb.from('employees').select('name').eq('auth_user_id',session.user.id).maybeSingle();
-      const empName = empRow?.name || 'موظف';
-      for (let i = 0; i < 2; i++) {
-        const b64 = await processPhoto(photos[i]);
-        await sendPhoto(session, b64, `📸 صورة ${i+1} من 2 — ${empName}`);
+  const checkTill = async () => {
+    const entered=parseInt(tillAmt)||0;
+    if(entered<=0){setTillErr('أدخل المبلغ المعدود في الصندوق');return;}
+    setTillChecking(true);setTillErr('');
+    try{
+      const {data:{session}}=await sb.auth.getSession();
+      const {data:ents}=await sb.from('till_entries').select('*').order('created_at',{ascending:true});
+      const entries=ents||[];
+      const opens=entries.filter(e=>e.type==='opening');
+      if(!opens.length){setTillPassed(true);setTillStep(false);doMatch();return;}
+      const openingTotal=entries.filter(e=>e.type==='opening').reduce((s,e)=>s+Number(e.amount),0);
+      const deductTotal=entries.filter(e=>e.type==='employee_deduction').reduce((s,e)=>s+Number(e.amount),0);
+      const withdrawTotal=entries.filter(e=>e.type==='admin_withdrawal').reduce((s,e)=>s+Number(e.amount),0);
+      const depositTotal=entries.filter(e=>e.type==='deposit').reduce((s,e)=>s+Number(e.amount),0);
+      const from=new Date(opens[0].created_at).toISOString();
+      const to=new Date().toISOString();
+      const loyRes=await fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+        body:JSON.stringify({mode:'till_cash',from,to}),
+      });
+      const loyData=await loyRes.json();
+      const loyTotal=loyData.total??0;
+      const expected=openingTotal+loyTotal+depositTotal-deductTotal-withdrawTotal;
+      const diff=Math.abs(entered-expected);
+      if(diff<=3000){
+        setTillPassed(true);setTillStep(false);setTillErr('');
+        setTillChecking(false);doMatch();
+      }else{
+        setTillErr(`الرقم غير مطابق — المتوقع: ${fmtAmt(expected)} د.ع، أدخلت: ${fmtAmt(entered)} د.ع (فرق: ${fmtAmt(diff)} د.ع)`);
+        setTillChecking(false);
       }
-      localStorage.setItem('boxki_photo_ts', String(Date.now()));
-      setPhotoStep(false); setPhotos([null,null]); setPhotoErr('');
-      doMatch();
-    } catch(e) {
-      setPhotoErr('خطأ: ' + (e?.message || 'حاول مجدداً'));
-    } finally {
-      setPhotoUploading(false);
-    }
+    }catch(e){setTillErr('خطأ في التحقق: '+(e?.message||''));setTillChecking(false);}
   };
 
   const amt=parseFloat(amount)||0;
@@ -2076,9 +2054,7 @@ function BoxkiMatcher() {
   const hasResult=amt>0&&ord>0;
 
   const matchLoyverse = async () => {
-    const {data:{session}} = await sb.auth.getSession();
-    const {data: empRow} = await sb.from('employees').select('role').eq('auth_user_id', session.user.id).maybeSingle();
-    if (empRow?.role !== 'admin' && await needsPhotos()) { setPhotoStep(true); return; }
+    if(!tillPassed){setTillStep(true);return;}
     doMatch();
   };
 
@@ -2187,50 +2163,32 @@ function BoxkiMatcher() {
   return (
     <div>
 
-      {/* ── Photo verification modal ── */}
-      {photoStep&&(
+      {/* ── Till check modal ── */}
+      {tillStep&&(
         <div className="fixed inset-0 z-50 flex items-end justify-center p-4 pb-8"
-          style={{background:'rgba(0,0,0,0.75)'}}>
-          <div className="rounded-2xl p-5 w-full max-w-sm space-y-4" style={{background:C.card}}>
+          style={{background:'rgba(0,0,0,0.75)'}}
+          onClick={e=>e.target===e.currentTarget&&setTillStep(false)}>
+          <div className="rounded-2xl p-5 w-full max-w-sm space-y-4" style={{background:'var(--modal-bg)'}}>
             <div className="text-center">
-              <div className="w-14 h-14 rounded-2xl mx-auto mb-2 flex items-center justify-center" style={{background:C.soft}}>
-                <Ic n='camera' s={28} c={C.primary}/>
+              <div className="w-14 h-14 rounded-2xl mx-auto mb-2 flex items-center justify-center" style={{background:'var(--edit-bg)'}}>
+                <Ic n='wallet' s={28} c={C.primary}/>
               </div>
-              <div className="font-bold text-base" style={{color:C.txt}}>صور المحل مطلوبة</div>
-              <div className="text-xs mt-1" style={{color:C.txt2}}>التقط صورتين للمحل قبل المطابقة</div>
+              <div className="font-bold text-base" style={{color:C.txt}}>تحقق من رصيد الحصالة</div>
+              <div className="text-xs mt-1" style={{color:C.txt,opacity:.5}}>عد المبلغ الموجود فعلياً في الصندوق وأدخله</div>
             </div>
-            {[0,1].map(i=>(
-              <div key={i}>
-                <div className="text-sm font-bold mb-1.5" style={{color:C.txt}}>الصورة {i===0?'الأولى':'الثانية'}</div>
-                <label className="block cursor-pointer">
-                  <input type="file" accept="image/*" capture="environment" className="hidden"
-                    onChange={e=>{const f=e.target.files?.[0];if(f)setPhotos(prev=>{const n=[...prev];n[i]=f;return n;});}}/>
-                  <div className="w-full rounded-xl overflow-hidden"
-                    style={{border:`2px dashed ${photos[i]?C.ok:C.border}`,minHeight:'120px'}}>
-                    {photos[i]?(
-                      <>
-                        <Ic n='check' s={28} c={C.ok}/>
-                        <div className="text-xs font-bold" style={{color:C.ok}}>تم الاختيار ✓</div>
-                      </>
-                    ):(
-                      <>
-                        <StoreRef idx={i}/>
-                        <div className="text-xs font-semibold" style={{color:C.primary}}>صوّر من هذه الزاوية</div>
-                      </>
-                    )}
-                  </div>
-                </label>
+            <NumPadInput value={tillAmt} onChange={setTillAmt} placeholder="أدخل المبلغ المعدود"/>
+            {tillErr&&(
+              <div className="p-3 rounded-xl text-xs text-center font-bold" style={{background:'var(--err-bg)',color:C.err}}>
+                {tillErr}
               </div>
-            ))}
-            {photoErr&&<div className="text-center text-sm font-bold" style={{color:C.err}}>{photoErr}</div>}
-            <button onClick={handlePhotoUpload}
-              disabled={!photos[0]||!photos[1]||photoUploading}
+            )}
+            <button onClick={checkTill} disabled={tillChecking||!tillAmt}
               className="w-full py-3 rounded-xl font-bold text-white text-sm"
-              style={{background:photos[0]&&photos[1]&&!photoUploading?C.primary:'#aaa'}}>
-              {photoUploading?'جاري الإرسال...':'إرسال الصور والمتابعة ←'}
+              style={{background:tillChecking||!tillAmt?'#aaa':C.primary}}>
+              {tillChecking?'جاري التحقق...':'تحقق ←'}
             </button>
-            <button onClick={()=>{setPhotoStep(false);setPhotos([null,null]);setPhotoErr('');}}
-              className="w-full py-2 text-sm text-center" style={{color:C.txt2}}>
+            <button onClick={()=>{setTillStep(false);setTillAmt('');setTillErr('');}}
+              className="w-full py-2 text-sm text-center" style={{color:C.txt,opacity:.5}}>
               إلغاء
             </button>
           </div>
@@ -4418,9 +4376,8 @@ function NumPadInput({value, onChange, placeholder='أدخل المبلغ'}) {
   const [active,setActive]=useState(false);
   const press=k=>{
     if(k==='⌫'){onChange(value.slice(0,-1));return;}
-    if(value===''&&k==='00')return;
-    if(value.length>=9)return;
-    onChange(value+k);
+    if(value===''&&k==='000')return;
+    onChange((value+k).slice(0,9));
   };
   const disp=value?String(parseInt(value)).replace(/\B(?=(\d{3})+(?!\d))/g,','):'';
   return(
@@ -4434,7 +4391,7 @@ function NumPadInput({value, onChange, placeholder='أدخل المبلغ'}) {
       </div>
       {active&&(
         <div className="mt-2 grid grid-cols-3 gap-1.5">
-          {['7','8','9','4','5','6','1','2','3','⌫','0','00'].map(k=>(
+          {['1','2','3','4','5','6','7','8','9','⌫','0','000'].map(k=>(
             <button key={k} onClick={()=>press(k)}
               className="py-3.5 rounded-xl text-lg font-bold"
               style={{background:k==='⌫'?'var(--err-bg)':'var(--btn-unsel)',
@@ -4472,6 +4429,11 @@ function TillSection({me, isAdmin, employees}) {
   const [oAmt,setOAmt]=useState('');
   const [oBusy,setOBusy]=useState(false);
   const [oErr,setOErr]=useState('');
+  const [showDeposit,setShowDeposit]=useState(false);
+  const [depAmt,setDepAmt]=useState('');
+  const [depNotes,setDepNotes]=useState('');
+  const [depBusy,setDepBusy]=useState(false);
+  const [depErr,setDepErr]=useState('');
   const fmtM=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const load=async()=>{
     setLoading(true);
@@ -4536,8 +4498,9 @@ function TillSection({me, isAdmin, employees}) {
   const openingTotal=entries.filter(e=>e.type==='opening').reduce((s,e)=>s+Number(e.amount),0);
   const deductTotal=entries.filter(e=>e.type==='employee_deduction').reduce((s,e)=>s+Number(e.amount),0);
   const withdrawTotal=entries.filter(e=>e.type==='admin_withdrawal').reduce((s,e)=>s+Number(e.amount),0);
+  const depositTotal=entries.filter(e=>e.type==='deposit').reduce((s,e)=>s+Number(e.amount),0);
   const loyTotal=loyIncome?.total??0;
-  const balance=openingTotal+loyTotal-deductTotal-withdrawTotal;
+  const balance=openingTotal+loyTotal+depositTotal-deductTotal-withdrawTotal;
   const hasOpening=entries.some(e=>e.type==='opening');
   const submitDeduct=async()=>{
     const amt=parseInt(dAmt)||0;
@@ -4581,6 +4544,19 @@ function TillSection({me, isAdmin, employees}) {
       if(isAdmin)fetchLoy(ents);
     }catch(e){setOErr(e.message);}
     setOBusy(false);
+  };
+  const submitDeposit=async()=>{
+    const amt=parseInt(depAmt)||0;
+    if(!amt||amt<=0){setDepErr('أدخل مبلغ صحيح');return;}
+    setDepBusy(true);setDepErr('');
+    try{
+      const {error}=await sb.from('till_entries').insert({type:'deposit',amount:amt,notes:depNotes||null,employee_id:me.id});
+      if(error){setDepErr(error.message);setDepBusy(false);return;}
+      setDepAmt('');setDepNotes('');setShowDeposit(false);
+      const ents=await load();
+      if(isAdmin||me?.can_see_till)fetchLoy(ents);
+    }catch(e){setDepErr(e.message);}
+    setDepBusy(false);
   };
   if(loading)return(
     <div className="mt-4 rounded-2xl p-4 text-center" style={{background:C.card,border:`1px solid var(--border)`}}>
@@ -4706,7 +4682,7 @@ function TillSection({me, isAdmin, employees}) {
                 </div>
               )
             )}
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {isAdmin&&(
                 <button onClick={()=>{setWErr('');setShowWithdraw(true);}}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 text-white"
@@ -4714,6 +4690,11 @@ function TillSection({me, isAdmin, employees}) {
                   <Ic n="wallet" s={14} c='#fff'/>سحب الدخل
                 </button>
               )}
+              <button onClick={()=>{setDepErr('');setShowDeposit(true);}}
+                className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+                style={{background:'var(--ok-bg)',color:C.ok,border:`1px solid ${C.ok}22`}}>
+                <Ic n="plus" s={14} c={C.ok}/>اضافة مبلغ
+              </button>
               <button onClick={()=>{setDErr('');setShowDeduct(true);}}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
                 style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
@@ -4722,13 +4703,20 @@ function TillSection({me, isAdmin, employees}) {
             </div>
           </>
         )}
-        {/* Employee without till-view permission: just show deduct button */}
+        {/* Employee without till-view permission: deduct + deposit buttons */}
         {hasOpening&&!showOpening&&!isAdmin&&!me?.can_see_till&&(
-          <button onClick={()=>{setDErr('');setShowDeduct(true);}}
-            className="w-full py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
-            style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
-            <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
-          </button>
+          <div className="flex gap-2">
+            <button onClick={()=>{setDepErr('');setShowDeposit(true);}}
+              className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+              style={{background:'var(--ok-bg)',color:C.ok,border:`1px solid ${C.ok}22`}}>
+              <Ic n="plus" s={14} c={C.ok}/>اضافة مبلغ
+            </button>
+            <button onClick={()=>{setDErr('');setShowDeduct(true);}}
+              className="flex-1 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5"
+              style={{background:'var(--err-bg)',color:C.err,border:`1px solid ${C.err}22`}}>
+              <Ic n="minus" s={14} c={C.err}/>نقص من الصندوق
+            </button>
+          </div>
         )}
         {!isAdmin&&!hasOpening&&!showOpening&&(
           <p className="text-xs text-center py-2" style={{color:C.txt,opacity:.4}}>الحصالة غير مفعّلة بعد</p>
@@ -4815,6 +4803,36 @@ function TillSection({me, isAdmin, employees}) {
                 className="w-full py-3 rounded-xl font-black text-white"
                 style={{background:wBusy?'#999':C.primary}}>
                 {wBusy?'جاري الحفظ...':'تأكيد السحب'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Deposit modal */}
+      {showDeposit&&(
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4"
+          style={{background:'rgba(58,47,61,0.5)'}}
+          onClick={e=>e.target===e.currentTarget&&setShowDeposit(false)}>
+          <div className="w-full max-w-sm rounded-3xl p-6 shadow-2xl mb-2" style={{background:'var(--modal-bg)'}}>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-black text-lg" style={{color:C.txt}}>اضافة مبلغ للصندوق</h3>
+              <button onClick={()=>setShowDeposit(false)} className="p-2 rounded-xl" style={{background:'var(--edit-bg)'}}>
+                <Ic n="x" s={18} c={C.txt}/></button>
+            </div>
+            <div className="space-y-4">
+              <NumPadInput value={depAmt} onChange={setDepAmt} placeholder="مثال: 50000"/>
+              <div>
+                <label className="text-xs font-bold mb-1.5 block" style={{color:C.txt,opacity:.6}}>ملاحظات (اختياري)</label>
+                <input type="text"
+                  className="w-full rounded-xl px-4 py-3 text-sm"
+                  style={{background:'var(--input-bg)',border:`1px solid ${C.border}`,color:C.txt}}
+                  placeholder="تفاصيل..." value={depNotes} onChange={e=>setDepNotes(e.target.value)}/>
+              </div>
+              {depErr&&<p className="text-xs" style={{color:C.err}}>{depErr}</p>}
+              <button onClick={submitDeposit} disabled={depBusy}
+                className="w-full py-3 rounded-xl font-black text-white"
+                style={{background:depBusy?'#999':C.ok}}>
+                {depBusy?'جاري الحفظ...':'تأكيد الاضافة'}
               </button>
             </div>
           </div>
