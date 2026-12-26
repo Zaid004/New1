@@ -2037,7 +2037,19 @@ function BoxkiMatcher() {
       const loyTotal=loyData.total??0;
       const expected=openingTotal+loyTotal+depositTotal-deductTotal-withdrawTotal;
       const diff=Math.abs(entered-expected);
-      if(diff<=3000){
+      const {data:empRow}=await sb.from('employees').select('name').eq('auth_user_id',session.user.id).maybeSingle();
+      const empName=empRow?.name||'موظف';
+      const matched=diff<=3000;
+      const icon=matched?'✅':'⚠️';
+      sendTelegram([
+        `${icon} <b>فحص رصيد الحصالة</b>`,
+        `👤 ${empName}`,
+        `💰 المُدخل: ${fmtAmt(entered)} د.ع`,
+        `📊 المتوقع: ${fmtAmt(expected)} د.ع`,
+        `🔢 الفرق: ${fmtAmt(diff)} د.ع`,
+        matched?'الحالة: مطابق ✓':`الحالة: غير مطابق ✗`,
+      ].join('\n'));
+      if(matched){
         setTillPassed(true);setTillStep(false);setTillErr('');
         setTillChecking(false);doMatch();
       }else{
