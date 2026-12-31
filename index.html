@@ -3622,6 +3622,18 @@ function PayslipsView({employees,settings}) {
           ))}
         </div>
         <MilestonesBar sales={salesAmtAdmin}/>
+        {milestoneTotalAdmin>0&&(
+          <div className="rounded-xl p-3 space-y-1.5" style={{background:C.ok+'18',border:`1px solid ${C.ok}33`}}>
+            <div className="flex justify-between text-xs">
+              <span style={{color:C.txt,opacity:.6}}>بونص المبيعات الكلي</span>
+              <span className="font-semibold" style={{color:C.ok}}>{fmt(milestoneTotalAdmin)} د.ع</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="font-bold" style={{color:C.ok}}>نصيب {employees.find(e=>e.id===empId)?.name?.split(' ')[0]||'الموظف'} ({Math.round(milestoneRatio*100)}%)</span>
+              <span className="font-black" style={{color:C.ok}}>{fmt(milestoneBonusAdmin)} د.ع</span>
+            </div>
+          </div>
+        )}
         {delPicker&&(
           <div className="rounded-xl overflow-hidden border" style={{borderColor:C.border}}>
             <div className="px-3 py-2 text-xs font-bold" style={{background:C.soft,color:C.txt}}>اختر الموظف</div>
