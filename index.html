@@ -2480,6 +2480,142 @@ function BoxkiMatcher() {
   );
 }
 
+// ── ADMIN SALARY OVERVIEW ─────────────────────────────────────────────────────
+function AdminSalaryOverview({employees,settings,recs,year,month}) {
+  const [show,setShow]=useState(false);
+  const [sales,setSales]=useState('');
+  const [loyBusy,setLoyBusy]=useState(false);
+  const [loyMsg,setLoyMsg]=useState('');
+
+  const pool = settings?.monthly_pool_amount||525000;
+  const pct  = settings?.monthly_percentage||3.2;
+  const attendableEmps = employees.filter(e=>e.can_attend);
+  const attendableIds  = new Set(attendableEmps.map(e=>e.id));
+  const allPts = recs.filter(r=>attendableIds.has(r.employee_id)).reduce((s,r)=>s+pts(r),0);
+  const salesAmt = parseFloat(sales)||0;
+  const milestoneTotalBonus = calcMilestoneBonus(salesAmt);
+
+  const fetchLoy = async () => {
+    setLoyBusy(true); setLoyMsg('');
+    try {
+      const {data:{session}}=await sb.auth.getSession();
+      const mo=String(month+1).padStart(2,'0');
+      const res=await fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+        body:JSON.stringify({month:`${year}-${mo}`}),
+      });
+      const data=await res.json();
+      setLoyBusy(false);
+      if(data.error){setLoyMsg('خطأ: '+data.error);setTimeout(()=>setLoyMsg(''),4000);return;}
+      setSales(String(data.total));
+      setLoyMsg(`تم جلب ${fmt(data.total)} د.ع`);
+      setTimeout(()=>setLoyMsg(''),3000);
+    }catch(e){setLoyBusy(false);setLoyMsg('خطأ في الجلب');}
+  };
+
+  useEffect(()=>{if(show) fetchLoy();},[show,year,month]);
+
+  const rows = attendableEmps.map(emp=>{
+    const er=recs.filter(r=>r.employee_id===emp.id);
+    const ep=er.reduce((s,r)=>s+pts(r),0);
+    const ed=er.reduce((s,r)=>s+days(r),0);
+    const ratio=allPts>0?ep/allPts:0;
+    const fixedShare=ratio*pool;
+    const pctShare=ratio*(salesAmt*pct/100);
+    const milestone=ratio*milestoneTotalBonus;
+    const total=fixedShare+pctShare+milestone;
+    return {emp,ep,ed,fixedShare,pctShare,milestone,total};
+  });
+  const grandTotal=rows.reduce((s,r)=>s+r.total,0);
+
+  return (
+    <div>
+      <button onClick={()=>setShow(v=>!v)}
+        className="w-full p-4 rounded-2xl font-bold flex items-center justify-between"
+        style={{background:C.card}}>
+        <div className="flex items-center gap-3">
+          <Ic n="report" s={18} c={C.primary}/>
+          <span style={{color:C.txt}}>رواتب الموظفين — {MONTHS[month]}</span>
+        </div>
+        <Ic n={show?'chL':'chR'} s={18} c={C.primary}/>
+      </button>
+
+      {show&&(
+        <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
+          {/* Sales input row */}
+          <div className="flex items-center gap-2">
+            <input type="text" inputMode="numeric" value={fmtNum(sales)}
+              onChange={e=>setSales(parseNum(e.target.value))}
+              className="flex-1 p-3 rounded-xl border text-sm outline-none"
+              style={{borderColor:C.border,background:'var(--input-bg)',color:C.txt}}
+              placeholder="حجم المبيعات"/>
+            <button onClick={fetchLoy} disabled={loyBusy}
+              className="px-4 py-3 rounded-xl text-sm font-bold text-white"
+              style={{background:loyBusy?'#999':C.primary}}>
+              {loyBusy?'..':'جلب'}
+            </button>
+          </div>
+          {loyMsg&&<div className="text-xs font-semibold text-center py-1.5 rounded-lg"
+            style={{background:loyMsg.startsWith('خطأ')?'var(--err-bg)':'var(--ok-bg)',
+                    color:loyMsg.startsWith('خطأ')?C.err:C.ok}}>{loyMsg}</div>}
+
+          <MilestonesBar sales={salesAmt}/>
+
+          {/* Employee rows */}
+          {rows.map(({emp,ep,ed,fixedShare,pctShare,milestone,total})=>(
+            <div key={emp.id} className="rounded-2xl overflow-hidden" style={{border:`1px solid ${C.border}`}}>
+              {/* Header */}
+              <div className="flex items-center gap-3 px-4 py-3" style={{background:C.soft}}>
+                {emp.avatar_id!=null&&AVATARS[emp.avatar_id]?(
+                  <img src={AVATARS[emp.avatar_id]} className="w-8 h-8 rounded-xl object-cover"
+                    style={{border:`2px solid ${emp.color_hex}`}}/>
+                ):(
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-sm font-bold"
+                    style={{background:emp.color_hex}}>{emp.name.charAt(0)}</div>
+                )}
+                <span className="font-bold flex-1" style={{color:C.txt}}>{emp.name}</span>
+                <span className="text-xs" style={{color:C.txt,opacity:.4}}>{ed} يوم · {ep} نقطة</span>
+              </div>
+              {/* Detail rows */}
+              <div className="divide-y" style={{borderColor:C.border}}>
+                {[
+                  ['الحصة الثابتة',fixedShare],
+                  [`حصة النسبة (${pct}%)`,pctShare],
+                  milestoneTotalBonus>0&&['بونص المبيعات (نصيبك)',milestone],
+                ].filter(Boolean).filter(r=>r[1]>0.5).map(([label,val])=>(
+                  <div key={label} className="flex justify-between px-4 py-2.5 text-sm">
+                    <span style={{color:C.txt,opacity:.65}}>{label}</span>
+                    <span className="font-semibold" style={{color:C.txt}}>{fmt(val)} <span className="text-xs opacity-50">د.ع</span></span>
+                  </div>
+                ))}
+                {/* Total */}
+                <div className="flex justify-between px-4 py-3" style={{background:C.primary+'12'}}>
+                  <span className="font-bold text-sm" style={{color:C.primary}}>الإجمالي التقديري</span>
+                  <span className="font-black text-sm" style={{color:C.primary}}>{fmt(total)} <span className="text-xs font-normal">د.ع</span></span>
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {/* Grand total */}
+          {rows.length>1&&(
+            <div className="rounded-2xl p-4 flex justify-between items-center"
+              style={{background:C.primary}}>
+              <span className="font-bold text-white">إجمالي الرواتب</span>
+              <span className="font-black text-lg text-white">{fmt(grandTotal)} <span className="text-sm font-normal opacity-80">د.ع</span></span>
+            </div>
+          )}
+
+          <div className="text-xs text-center" style={{color:C.txt,opacity:.35}}>
+            * تقديري — لا يشمل مكافأة التوصيل والمبالغ الإضافية
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── ADMIN DASHBOARD ───────────────────────────────────────────────────────────
 function AdminDashboard({employees,settings,me,onRefresh}) {
   const now=iraqNow();
@@ -2697,6 +2833,8 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
           </div>
         );
       })}
+
+      <AdminSalaryOverview employees={employees} settings={settings} recs={recs} year={vy} month={vm}/>
 
       {me&&(
         <>
