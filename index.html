@@ -178,8 +178,11 @@ const SALES_MILESTONES = [
   {target:15_000_000, bonus:100_000, label:'١٥ مليون'},
   {target:18_000_000, bonus:200_000, label:'١٨ مليون'},
 ];
-const calcMilestoneBonus = sales =>
-  SALES_MILESTONES.reduce((sum,m) => sales >= m.target ? sum + m.bonus : sum, 0);
+const calcMilestoneBonus = sales => {
+  let bonus = 0;
+  for(const m of SALES_MILESTONES) if(sales >= m.target) bonus = m.bonus;
+  return bonus;
+};
 
 const MilestonesBar = ({sales}) => {
   const bonus = calcMilestoneBonus(sales);
