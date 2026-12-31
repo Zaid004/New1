@@ -2484,6 +2484,7 @@ function BoxkiMatcher() {
 function AdminSalaryOverview({employees,settings,recs,year,month}) {
   const [show,setShow]=useState(false);
   const [sales,setSales]=useState('');
+  const [delStats,setDelStats]=useState(null); // array from delivery_stats API
   const [loyBusy,setLoyBusy]=useState(false);
   const [loyMsg,setLoyMsg]=useState('');
 
@@ -2495,26 +2496,42 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
   const salesAmt = parseFloat(sales)||0;
   const milestoneTotalBonus = calcMilestoneBonus(salesAmt);
 
-  const fetchLoy = async () => {
+  const matchDel = (emp,stats) => {
+    if(!stats) return null;
+    if(emp.loyverse_pos_name)
+      return stats.find(s=>s.pos_name?.toLowerCase()===emp.loyverse_pos_name.toLowerCase())||null;
+    return stats.find(s=>{
+      const eName=s.employee.toLowerCase();
+      const empN=(emp.name||'').toLowerCase();
+      const empU=(emp.username||'').toLowerCase();
+      return empN.includes(eName)||eName.includes(empN)||empU.includes(eName)||eName.includes(empU);
+    })||null;
+  };
+
+  const fetchAll = async () => {
     setLoyBusy(true); setLoyMsg('');
     try {
       const {data:{session}}=await sb.auth.getSession();
       const mo=String(month+1).padStart(2,'0');
-      const res=await fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
-        body:JSON.stringify({month:`${year}-${mo}`}),
-      });
-      const data=await res.json();
+      const lastDay=new Date(year,month+1,0).getDate();
+      const from=new Date(`${year}-${mo}-01T00:00:00.000+03:00`).toISOString();
+      const to=new Date(`${year}-${mo}-${String(lastDay).padStart(2,'0')}T23:59:59.999+03:00`).toISOString();
+      const headers={'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`};
+      const [salesRes,delRes] = await Promise.all([
+        fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{method:'POST',headers,body:JSON.stringify({month:`${year}-${mo}`})}),
+        fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{method:'POST',headers,body:JSON.stringify({mode:'delivery_stats',from,to,payment_filters:['توصيل','ماستر توصيل']})}),
+      ]);
+      const [salesData,delData] = await Promise.all([salesRes.json(),delRes.json()]);
       setLoyBusy(false);
-      if(data.error){setLoyMsg('خطأ: '+data.error);setTimeout(()=>setLoyMsg(''),4000);return;}
-      setSales(String(data.total));
-      setLoyMsg(`تم جلب ${fmt(data.total)} د.ع`);
+      if(salesData.error){setLoyMsg('خطأ: '+salesData.error);setTimeout(()=>setLoyMsg(''),4000);return;}
+      setSales(String(salesData.total));
+      setDelStats(delData.stats||[]);
+      setLoyMsg(`تم جلب ${fmt(salesData.total)} د.ع`);
       setTimeout(()=>setLoyMsg(''),3000);
     }catch(e){setLoyBusy(false);setLoyMsg('خطأ في الجلب');}
   };
 
-  useEffect(()=>{if(show) fetchLoy();},[show,year,month]);
+  useEffect(()=>{if(show) fetchAll();},[show,year,month]);
 
   const rows = attendableEmps.map(emp=>{
     const er=recs.filter(r=>r.employee_id===emp.id);
@@ -2524,8 +2541,10 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
     const fixedShare=ratio*pool;
     const pctShare=ratio*(salesAmt*pct/100);
     const milestone=ratio*milestoneTotalBonus;
-    const total=fixedShare+pctShare+milestone;
-    return {emp,ep,ed,fixedShare,pctShare,milestone,total};
+    const delMatch=matchDel(emp,delStats);
+    const delivery=delMatch?.bonus||0;
+    const total=fixedShare+pctShare+milestone+delivery;
+    return {emp,ep,ed,fixedShare,pctShare,milestone,delivery,delOrders:delMatch?.orders||0,total};
   });
   const grandTotal=rows.reduce((s,r)=>s+r.total,0);
 
@@ -2550,7 +2569,7 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
               className="flex-1 p-3 rounded-xl border text-sm outline-none"
               style={{borderColor:C.border,background:'var(--input-bg)',color:C.txt}}
               placeholder="حجم المبيعات"/>
-            <button onClick={fetchLoy} disabled={loyBusy}
+            <button onClick={fetchAll} disabled={loyBusy}
               className="px-4 py-3 rounded-xl text-sm font-bold text-white"
               style={{background:loyBusy?'#999':C.primary}}>
               {loyBusy?'..':'جلب'}
@@ -2563,7 +2582,7 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
           <MilestonesBar sales={salesAmt}/>
 
           {/* Employee rows */}
-          {rows.map(({emp,ep,ed,fixedShare,pctShare,milestone,total})=>(
+          {rows.map(({emp,ep,ed,fixedShare,pctShare,milestone,delivery,delOrders,total})=>(
             <div key={emp.id} className="rounded-2xl overflow-hidden" style={{border:`1px solid ${C.border}`}}>
               {/* Header */}
               <div className="flex items-center gap-3 px-4 py-3" style={{background:C.soft}}>
@@ -2580,13 +2599,14 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
               {/* Detail rows */}
               <div className="divide-y" style={{borderColor:C.border}}>
                 {[
-                  ['الحصة الثابتة',fixedShare],
-                  [`حصة النسبة (${pct}%)`,pctShare],
-                  milestoneTotalBonus>0&&['بونص المبيعات (نصيبك)',milestone],
-                ].filter(Boolean).filter(r=>r[1]>0.5).map(([label,val])=>(
+                  ['الحصة الثابتة',fixedShare,null],
+                  [`حصة النسبة (${pct}%)`,pctShare,null],
+                  milestoneTotalBonus>0&&['بونص المبيعات',milestone,null],
+                  delStats!==null&&delivery>0&&[`مكافأة التوصيل (${delOrders} طلب)`,delivery,C.e2],
+                ].filter(Boolean).filter(r=>r[1]>0.5).map(([label,val,col])=>(
                   <div key={label} className="flex justify-between px-4 py-2.5 text-sm">
-                    <span style={{color:C.txt,opacity:.65}}>{label}</span>
-                    <span className="font-semibold" style={{color:C.txt}}>{fmt(val)} <span className="text-xs opacity-50">د.ع</span></span>
+                    <span style={{color:col||C.txt,opacity:col?1:.65}}>{label}</span>
+                    <span className="font-semibold" style={{color:col||C.txt}}>{fmt(val)} <span className="text-xs opacity-50">د.ع</span></span>
                   </div>
                 ))}
                 {/* Total */}
@@ -2608,7 +2628,7 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
           )}
 
           <div className="text-xs text-center" style={{color:C.txt,opacity:.35}}>
-            * تقديري — لا يشمل مكافأة التوصيل والمبالغ الإضافية
+            * تقديري — لا يشمل المبالغ الإضافية
           </div>
         </div>
       )}
