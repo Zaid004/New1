@@ -174,9 +174,9 @@ const salesBarStyle = amt => {
 };
 
 const SALES_MILESTONES = [
-  {target:12_000_000, bonus:25_000,  label:'١٢ مليون'},
-  {target:15_000_000, bonus:50_000,  label:'١٥ مليون'},
-  {target:18_000_000, bonus:100_000, label:'١٨ مليون'},
+  {target:12_000_000, bonus:50_000,  label:'١٢ مليون'},
+  {target:15_000_000, bonus:100_000, label:'١٥ مليون'},
+  {target:18_000_000, bonus:200_000, label:'١٨ مليون'},
 ];
 const calcMilestoneBonus = sales =>
   SALES_MILESTONES.reduce((sum,m) => sales >= m.target ? sum + m.bonus : sum, 0);
@@ -213,7 +213,7 @@ const MilestonesBar = ({sales}) => {
       </div>
       {bonus>0&&(
         <div className="text-xs font-bold text-center py-1 rounded-lg"
-          style={{background:C.ok+'22',color:C.ok}}>بونص المبيعات: +{fmt(bonus)} د.ع</div>
+          style={{background:C.ok+'22',color:C.ok}}>بونص المبيعات: +{fmt(bonus)} د.ع · يتقسم حسب الحضور</div>
       )}
     </div>
   );
@@ -1464,7 +1464,8 @@ function EmpDashboard({me,employees,settings,onRefresh}) {
   const salesAmt      = parseFloat(sales)||0;
   const pctShare      = allPts>0?(myPts/allPts)*(salesAmt*pct/100):0;
   const extraAmt      = parseFloat(extra)||0;
-  const milestoneBonus= calcMilestoneBonus(salesAmt);
+  const milestoneTotalBonus= calcMilestoneBonus(salesAmt);
+  const milestoneBonus= allPts>0 ? milestoneTotalBonus*(myPts/allPts) : 0;
   const total         = fixedShare+pctShare+extraAmt+milestoneBonus;
 
   const saveColor = async () => {
@@ -1603,6 +1604,18 @@ function EmpDashboard({me,employees,settings,onRefresh}) {
                       color:loyMsg.startsWith('خطأ')?C.err:C.ok}}>{loyMsg}</div>}
           </div>
           <MilestonesBar sales={salesAmt}/>
+          {milestoneTotalBonus>0&&allPts>0&&(
+            <div className="p-3 rounded-xl text-xs" style={{background:'var(--ok-bg)'}}>
+              <div className="flex justify-between">
+                <span style={{color:C.txt,opacity:.6}}>البونص الكلي</span>
+                <span className="font-bold" style={{color:C.ok}}>{fmt(milestoneTotalBonus)} د.ع</span>
+              </div>
+              <div className="flex justify-between mt-1">
+                <span style={{color:C.txt,opacity:.6}}>نصيبك ({Math.round(myPts/allPts*100)}%)</span>
+                <span className="font-bold" style={{color:C.ok}}>{fmt(milestoneBonus)} د.ع</span>
+              </div>
+            </div>
+          )}
           <div>
             <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>مبلغ إضافي (اختياري)</label>
             <input type="text" inputMode="numeric" value={fmtNum(extra)} onChange={e=>setExtra(parseNum(e.target.value))}
