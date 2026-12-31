@@ -178,11 +178,8 @@ const SALES_MILESTONES = [
   {target:15_000_000, bonus:100_000, label:'١٥ مليون'},
   {target:18_000_000, bonus:200_000, label:'١٨ مليون'},
 ];
-const calcMilestoneBonus = sales => {
-  let bonus = 0;
-  for(const m of SALES_MILESTONES) if(sales >= m.target) bonus = m.bonus;
-  return bonus;
-};
+const calcMilestoneBonus = sales =>
+  SALES_MILESTONES.reduce((sum,m) => sales >= m.target ? sum + m.bonus : sum, 0);
 
 const MilestonesBar = ({sales}) => {
   const bonus = calcMilestoneBonus(sales);
@@ -1805,7 +1802,8 @@ function PayslipArchive({empId}) {
       .then(({data})=>{setSlips(data||[]);setLoading(false);});
   },[show]);
 
-  const total = s => (s.fixed_amount||0)+(s.percentage_amount||0)+(s.bonus||0)+(s.extra_amount||0)+calcMilestoneBonus(s.sales_amount||0)-(s.deduction||0);
+  const getMilestone = s => s.milestone_amount!=null ? s.milestone_amount : calcMilestoneBonus(s.sales_amount||0);
+  const total = s => (s.fixed_amount||0)+(s.percentage_amount||0)+(s.bonus||0)+(s.extra_amount||0)+getMilestone(s)-(s.deduction||0);
 
   return (
     <div>
@@ -1836,7 +1834,7 @@ function PayslipArchive({empId}) {
               setSlips(prev=>prev.map(x=>x.id===s.id?{...x,status:'confirmed',confirmed_at:now}:x));
             };
             const isOpen=openSlipId===s.id;
-            const milestone=calcMilestoneBonus(s.sales_amount||0);
+            const milestone=getMilestone(s);
             const rows=[
               {label:'المبلغ الثابت',val:s.fixed_amount||0},
               {label:'حصة النسبة',val:s.percentage_amount||0},
@@ -3093,7 +3091,8 @@ function PayslipsView({employees,settings}) {
         const empD=empRecs.reduce((s,rec)=>s+days(rec),0);
         const estimated=allP>0?(empP/allP)*(settings?.monthly_pool_amount||525000):0;
         const slip=slipMap[monthKey]||null;
-        const actual=slip?((slip.fixed_amount||0)+(slip.percentage_amount||0)+(slip.bonus||0)+(slip.extra_amount||0)+calcMilestoneBonus(slip.sales_amount||0)-(slip.deduction||0)):null;
+        const slipMilestone=slip?(slip.milestone_amount!=null?slip.milestone_amount:calcMilestoneBonus(slip.sales_amount||0)):0;
+        const actual=slip?((slip.fixed_amount||0)+(slip.percentage_amount||0)+(slip.bonus||0)+(slip.extra_amount||0)+slipMilestone-(slip.deduction||0)):null;
         return {month:i,days:empD,pts:empP,estimated,salary:actual!==null?actual:estimated,hasSlip:!!slip,slip};
       });
       setAnnualData(months);
@@ -3149,7 +3148,11 @@ function PayslipsView({employees,settings}) {
   },[f.sales,recs,empId]);
 
   const salesAmtAdmin  = parseFloat(f.sales)||0;
-  const milestoneBonusAdmin = calcMilestoneBonus(salesAmtAdmin);
+  const allPAdmin = recs.filter(r=>empOnlyIds.has(r.employee_id)).reduce((s,r)=>s+pts(r),0);
+  const empPAdmin = recs.filter(r=>r.employee_id===empId).reduce((s,r)=>s+pts(r),0);
+  const milestoneRatio = allPAdmin>0 ? empPAdmin/allPAdmin : 0;
+  const milestoneTotalAdmin = calcMilestoneBonus(salesAmtAdmin);
+  const milestoneBonusAdmin = Math.round(milestoneRatio * milestoneTotalAdmin);
   const total=(parseFloat(f.fixed)||0)+(parseFloat(f.pct)||0)+(parseFloat(f.bonus)||0)+(parseFloat(f.extra)||0)+milestoneBonusAdmin-(parseFloat(f.deduction)||0);
 
   const fetchLoyverse = async () => {
@@ -3267,6 +3270,7 @@ function PayslipsView({employees,settings}) {
     try {
       const payload={employee_id:empId,month:monthDate,fixed_amount:parseFloat(f.fixed)||0,
         percentage_amount:parseFloat(f.pct)||0,sales_amount:parseFloat(f.sales)||0,
+        milestone_amount:milestoneBonusAdmin,
         bonus:parseFloat(f.bonus)||0,extra_amount:parseFloat(f.extra)||0,deduction:parseFloat(f.deduction)||0,notes:f.notes,sales_orders:parseInt(f.orders)||0};
       const {data:ex,error:selErr}=await sb.from('payslips').select('id').eq('employee_id',empId).eq('month',monthDate).maybeSingle();
       if(selErr) throw selErr;
