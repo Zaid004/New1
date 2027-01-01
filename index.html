@@ -1350,7 +1350,7 @@ function EmpDashboard({me,employees,settings,onRefresh}) {
   const [recs,setRecs]=useState([]);
   const [sales,setSales]=useState('');
   const [extra,setExtra]=useState('');
-  const [showCalc,setShowCalc]=useState(false);
+  const [showCalc,setShowCalc]=useState(true);
   const [showColor,setShowColor]=useState(false);
   const [myColor,setMyColor]=useState(me.color_hex);
   const [colorBusy,setColorBusy]=useState(false);
@@ -1642,17 +1642,44 @@ function EmpDashboard({me,employees,settings,onRefresh}) {
         onChange={(y,m)=>{setCalcYear(y);setCalcMonth(m);}}/>
 
       <SecHdr>إحصائيات {MONTHS[calcMonth]}</SecHdr>
-      <div className="grid grid-cols-2 gap-3">
-        <Card>
-          <div className="text-xs mb-1" style={{color:C.txt,opacity:.5}}>أيام الدوام</div>
-          <div className="text-4xl font-black" style={{color:C.primary}}>{myDays}</div>
-        </Card>
-        <Card>
-          <div className="text-xs mb-1" style={{color:C.txt,opacity:.5}}>النقاط</div>
-          <div className="text-4xl font-black" style={{color:C.e2}}>{myPts}</div>
-          <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>من {allPts}</div>
-        </Card>
-      </div>
+      {(()=>{
+        const empPtsMap={};
+        recs.filter(r=>empOnlyIds.has(r.employee_id)).forEach(r=>{empPtsMap[r.employee_id]=(empPtsMap[r.employee_id]||0)+pts(r);});
+        const sortedByPts=[...employees.filter(e=>e.can_attend)].sort((a,b)=>(empPtsMap[b.id]||0)-(empPtsMap[a.id]||0));
+        const myRank=sortedByPts.findIndex(e=>e.id===me.id)+1;
+        const sharePct=allPts>0?Math.round(myPts/allPts*100):0;
+        const rankLabel=myRank===1?'الأول':myRank===2?'الثاني':myRank===3?'الثالث':`رقم ${myRank}`;
+        const rankColor=myRank===1?'#C9A84C':myRank===2?C.ok:C.txt;
+        return (
+          <Card>
+            <div className="grid grid-cols-3 mb-3" style={{gap:'1px',background:'var(--border)',borderRadius:'12px',overflow:'hidden'}}>
+              <div className="text-center py-3" style={{background:'var(--card)'}}>
+                <div className="text-3xl font-black leading-none mb-1" style={{color:C.primary}}>{myDays}</div>
+                <div className="text-xs" style={{color:C.txt,opacity:.45}}>أيام</div>
+              </div>
+              <div className="text-center py-3" style={{background:'var(--card)'}}>
+                <div className="text-3xl font-black leading-none mb-1" style={{color:C.e2}}>{myPts}</div>
+                <div className="text-xs" style={{color:C.txt,opacity:.45}}>نقاط</div>
+              </div>
+              <div className="text-center py-3" style={{background:'var(--card)'}}>
+                <div className="text-3xl font-black leading-none mb-1" style={{color:C.ok}}>{sharePct}%</div>
+                <div className="text-xs" style={{color:C.txt,opacity:.45}}>من الفريق</div>
+              </div>
+            </div>
+            {allPts>0&&(
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span style={{color:C.txt,opacity:.45}}>{myPts} من {allPts} نقطة</span>
+                  {myRank>0&&<span className="font-bold px-2.5 py-0.5 rounded-lg" style={{background:myRank===1?'#C9A84C22':myRank===2?C.ok+'22':C.soft,color:rankColor}}>المركز {rankLabel}</span>}
+                </div>
+                <div className="rounded-full overflow-hidden" style={{height:8,background:'var(--soft)'}}>
+                  <div style={{height:'100%',width:`${sharePct}%`,background:`linear-gradient(90deg,${C.primary},${C.e2})`,borderRadius:'9999px',transition:'width .6s ease'}}/>
+                </div>
+              </div>
+            )}
+          </Card>
+        );
+      })()}
 
       {/* Salary calculator */}
       <SecHdr>حاسبة الراتب</SecHdr>
@@ -2665,6 +2692,7 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
     setTimeout(()=>setAvatarMsg(''),2500);
   };
   const [recs,setRecs]=useState([]);
+  const [todayRecs,setTodayRecs]=useState([]);
   const [tasks,setTasks]=useState([]);
   const [todayComps,setTodayComps]=useState([]);
   const [todaySales,setTodaySales]=useState(undefined);
@@ -2694,6 +2722,7 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
 
   useEffect(()=>{
     const today=todayStr();
+    sb.from('attendance_records').select('*').eq('date',today).then(({data})=>setTodayRecs(data||[]));
     sb.from('tasks').select('*').eq('is_active',true).then(({data})=>setTasks(data||[]));
     const refreshComps=()=>sb.from('task_completions').select('*').eq('completed_date',today).then(({data})=>setTodayComps(data||[]));
     refreshComps();
@@ -2763,6 +2792,37 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
           )}
         </>
       )}
+
+      {/* Today's attendance — who's in */}
+      <SecHdr>في المكتبة اليوم</SecHdr>
+      <Card noPad>
+        {attendableEmps.map((emp,i)=>{
+          const rec=todayRecs.find(r=>r.employee_id===emp.id);
+          const present=!!rec;
+          const full=rec?.shift_type==='full';
+          return (
+            <div key={emp.id} className="flex items-center justify-between px-4 py-3"
+              style={{borderBottom:i<attendableEmps.length-1?'1px solid var(--border)':'none'}}>
+              <div className="flex items-center gap-3">
+                {emp.avatar_id!=null&&AVATARS[emp.avatar_id]?(
+                  <img src={AVATARS[emp.avatar_id]} className="w-9 h-9 rounded-xl object-cover"
+                    style={{border:`2px solid ${present?emp.color_hex:'transparent'}`,opacity:present?1:.4}}/>
+                ):(
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm"
+                    style={{background:present?emp.color_hex:C.soft,color:present?'#fff':C.txt,opacity:present?1:.5}}>
+                    {emp.name.charAt(0)}
+                  </div>
+                )}
+                <span className="font-semibold text-sm" style={{color:C.txt,opacity:present?1:.45}}>{emp.name}</span>
+              </div>
+              <span className="text-xs font-bold px-3 py-1 rounded-xl"
+                style={{background:present?(full?C.ok+'22':C.e2+'22'):'var(--soft)',color:present?(full?C.ok:C.e2):C.txt,opacity:present?1:.4}}>
+                {present?(full?'شفت كامل':'نص شفت'):'لم يسجل'}
+              </span>
+            </div>
+          );
+        })}
+      </Card>
 
       {/* Today's sales — hero */}
       {todaySales!==undefined&&(
@@ -2887,7 +2947,7 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
                 <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>{emp.role==='admin'?'مدير':'موظف'}</div>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-2 text-center mb-3">
               {[['أيام',ed,C.primary],['نقاط',ep,C.e2],['ثابت (تقديري)',fmt(fs)+' د.ع',C.ok]].map(([l,v,col])=>(
                 <div key={l} className="p-2.5 rounded-xl" style={{background:'var(--soft)'}}>
                   <div className="font-black text-sm leading-tight" style={{color:col}}>{v}</div>
@@ -2895,6 +2955,16 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
                 </div>
               ))}
             </div>
+            {allPts>0&&(
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs" style={{color:C.txt,opacity:.4}}>
+                  <span>{ep} نقطة · {Math.round(ep/allPts*100)}% من الكل</span>
+                </div>
+                <div className="rounded-full overflow-hidden" style={{height:5,background:'var(--soft)'}}>
+                  <div style={{height:'100%',width:`${Math.round(ep/allPts*100)}%`,background:emp.color_hex,borderRadius:'9999px',transition:'width .6s'}}/>
+                </div>
+              </div>
+            )}
           </Card>
         );
       })}
