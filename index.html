@@ -3015,8 +3015,8 @@ function DeliveryStats() {
       </button>
 
       {result&&(
-        <div className="rounded-2xl shadow-sm overflow-hidden" style={{background:C.card}}>
-          <div className="px-4 py-3 text-xs font-bold" style={{background:C.soft}}>
+        <Card noPad>
+          <div className="px-4 py-3 text-xs font-bold rounded-t-2xl" style={{background:C.soft}}>
             <div className="grid grid-cols-3" style={{color:C.txt,opacity:.6}}>
               <span>الموظف</span><span className="text-center">الطلبات</span><span className="text-left">المكافأة</span>
             </div>
@@ -3036,7 +3036,7 @@ function DeliveryStats() {
           <div className="px-4 py-2 text-center text-xs" style={{color:C.txt,opacity:.4}}>
             {result.bonus_per_order} د.ع × طلب
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -5136,8 +5136,8 @@ function TillHistorySection({employees}) {
             <div className="flex-1 min-w-0">
               <span className="text-xs font-bold" style={{color:typeCl(e.type)}}>{typeLbl(e.type)}</span>
               {e.reason_text&&<span className="text-xs mr-1" style={{color:C.txt,opacity:.5}}> — {e.reason_text}</span>}
-              {e.employee_id&&<p className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>👤 {empN(e.employee_id)}</p>}
-              {e.notes&&<p className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>📝 {e.notes}</p>}
+              {e.employee_id&&<p className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>{empN(e.employee_id)}</p>}
+              {e.notes&&<p className="text-xs mt-0.5 italic" style={{color:C.txt,opacity:.4}}>{e.notes}</p>}
             </div>
             <div className="text-right flex-shrink-0">
               <span className="text-sm font-black" style={{color:typeCl(e.type)}}>
@@ -5400,7 +5400,7 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
       <SecHdr>الإعدادات</SecHdr>
 
       {/* Boxy row — tap to expand */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setBoxyOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5470,7 +5470,7 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             </button>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Boxy Balance & Diagnostic — only shown if Boxy is configured */}
       {loaded&&boxyKey&&(
@@ -5481,7 +5481,7 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
       )}
 
       {/* Notifications */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setNotifOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5498,10 +5498,10 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             <div className="pt-3"><NotificationSettingsView me={me}/></div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Audit Log */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setAuditOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5518,10 +5518,10 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             <div className="pt-3"><AuditLogView employees={employees}/></div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Task Management */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setTasksOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5538,10 +5538,10 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             <div className="pt-3"><AdminTaskSection employees={employees}/></div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Till Reasons */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setTillOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5558,10 +5558,10 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             <TillReasonsSection/>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Till History */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <Card noPad className="overflow-hidden">
         <button onClick={()=>setTillHistOpen(o=>!o)}
           className="w-full flex items-center justify-between px-5 py-4"
           style={{background:'transparent'}}>
@@ -5578,7 +5578,7 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
             <TillHistorySection employees={employees}/>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* General Settings */}
       {settings&&(
@@ -5662,7 +5662,7 @@ function BoxyBalanceView() {
           )}
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl p-3 text-center" style={{background:C.soft}}>
+            <Card variant="subtle" className="text-center" style={{padding:'12px'}}>
               <div className="text-xs mb-1" style={{color:C.txt,opacity:.5}}>الرصيد المعلق في بوكسي</div>
               <div className="font-bold text-base" style={{color:data.pending.balance>=0?C.ok:C.err}}>
                 {fmtAmt(data.pending.balance)}
@@ -5670,8 +5670,8 @@ function BoxyBalanceView() {
               <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>
                 {data.pending.count} طلب
               </div>
-            </div>
-            <div className="rounded-xl p-3 text-center" style={{background:C.soft}}>
+            </Card>
+            <Card variant="subtle" className="text-center" style={{padding:'12px'}}>
               <div className="text-xs mb-1" style={{color:C.txt,opacity:.5}}>إجمالي المعاملات</div>
               <div className="font-bold text-base" style={{color:C.primary}}>
                 {data.total_transactions.toLocaleString()}
@@ -5679,7 +5679,7 @@ function BoxyBalanceView() {
               <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.4}}>
                 {(data.available?.count||0)+(data.paid?.count||0)} مسوّاة
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* Pending orders table */}
@@ -7037,10 +7037,10 @@ function StatsView() {
       </Card>
 
       {/* Range selector */}
-      <div className="flex gap-2 mb-4" style={{overflowX:'auto',scrollbarWidth:'none'}}>
+      <div className="grid grid-cols-5 gap-1.5 mb-4">
         {RANGES.map(r=>(
           <button key={r.id} onClick={()=>setRange(r.id)}
-            className="flex-shrink-0 text-xs font-bold px-3 py-1.5 rounded-xl"
+            className="text-xs font-bold py-2 rounded-xl"
             style={{background:range===r.id?C.primary:C.soft,color:range===r.id?'#fff':C.txt}}>
             {r.label}
           </button>
