@@ -3480,15 +3480,15 @@ function PayslipsView({employees,settings}) {
         ))}
       </div>
 
-      {/* Employee selector (always visible) */}
-      <div>
-        <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>الموظف</label>
+      {/* Employee selector */}
+      <Card>
+        <SecHdr>الموظف</SecHdr>
         <select value={empId} onChange={e=>setEmpId(e.target.value)}
           className="w-full p-3 rounded-xl border text-sm outline-none"
-          style={{borderColor:C.border,color:C.txt,background:'var(--card)'}}>
+          style={{borderColor:'var(--border)',color:C.txt,background:'var(--soft)'}}>
           {empOnly.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
-      </div>
+      </Card>
 
       {/* ── ANNUAL REPORT ── */}
       {view==='annual' && (()=>{
