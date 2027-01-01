@@ -1804,15 +1804,15 @@ function PayslipArchive({empId}) {
     <div>
       <button onClick={()=>setShow(v=>!v)}
         className="w-full p-4 rounded-2xl font-bold flex items-center justify-between"
-        style={{background:C.card}}>
+        style={{background:C.card,border:'1px solid var(--border)'}}>
         <div className="flex items-center gap-3">
           <Ic n="report" s={18} c={C.e2}/>
           <span style={{color:C.txt}}>كشوفات الرواتب السابقة</span>
         </div>
-        <Ic n={show?'chL':'chR'} s={18} c={C.primary}/>
+        <Ic n={show?'chU':'chD'} s={18} c={C.primary}/>
       </button>
       {show && (
-        <div className="rounded-2xl shadow-sm overflow-hidden" style={{background:C.card}}>
+        <Card noPad>
           {loading && <div className="p-6 text-center text-sm" style={{color:C.txt,opacity:.4}}>جاري التحميل...</div>}
           {!loading && slips.length===0 && <div className="p-6 text-center text-sm" style={{color:C.txt,opacity:.4}}>لا توجد كشوفات بعد</div>}
           {slips.map(s=>{
@@ -1921,7 +1921,7 @@ function PayslipArchive({empId}) {
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
       {/* Proof image modal */}
@@ -2217,15 +2217,15 @@ function BoxkiMatcher() {
       )}
       <button onClick={()=>setShow(v=>!v)}
         className="w-full p-4 rounded-2xl font-bold flex items-center justify-between"
-        style={{background:C.card}}>
+        style={{background:C.card,border:'1px solid var(--border)'}}>
         <div className="flex items-center gap-3">
           <BoxkiIcon s={24}/>
           <span style={{color:C.txt}}>مطابقة بوكسي</span>
         </div>
-        <Ic n={show?'chL':'chR'} s={18} c={C.primary}/>
+        <Ic n={show?'chU':'chD'} s={18} c={C.primary}/>
       </button>
       {show&&(
-        <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
+        <Card className="space-y-4">
           <div>
             <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>المبلغ الكلي من بوكسي (د.ع)</label>
             <input type="text" inputMode="numeric" value={fmtNum(amount)}
@@ -2470,7 +2470,7 @@ function BoxkiMatcher() {
               </div>
             </div>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -6993,10 +6993,8 @@ function StatsView() {
     const labelIdxs=[0,Math.floor(entries.length/2),entries.length-1].filter((v,i,a)=>a.indexOf(v)===i);
     return (
       <div>
-        <div className="mb-2">
-          <div className="font-black text-sm" style={{color:C.txt}}>اتجاه المبيعات</div>
-        </div>
-        <div className="rounded-2xl p-4" style={{background:C.card,border:`1px solid ${C.border}`}}>
+        <Card>
+          <SecHdr>اتجاه المبيعات</SecHdr>
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H}>
             <polygon points={fillPts} fill={C.primary} opacity={0.1}/>
             <polyline points={poly} fill="none" stroke={C.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -7007,7 +7005,7 @@ function StatsView() {
               <div key={i} style={{color:C.txt,opacity:.45,fontSize:'9px'}}>{entries[i][0].slice(5).replace('-','/')}</div>
             ))}
           </div>
-        </div>
+        </Card>
       </div>
     );
   };
