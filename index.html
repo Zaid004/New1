@@ -1291,7 +1291,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
             {todayTasks.map(task=>{
               const done=isCompleted(task.id,today);
               return (
-                <div key={task.id} className="flex items-center gap-3 p-3 rounded-2xl shadow-sm" style={{background:C.card}}>
+                <Card key={task.id} className="flex items-center gap-3" style={{padding:'12px'}}>
                   <button onClick={()=>toggleComplete(task.id,today)}
                     className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 transition-all"
                     style={{background:done?C.ok:C.soft,border:`2px solid ${done?C.ok:C.border}`}}>
@@ -1303,7 +1303,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
                   <span className="text-xs px-2 py-0.5 rounded-full" style={{background:C.soft,color:C.txt,opacity:.6}}>
                     {task.recurrence==='daily'?'يومي':task.recurrence==='weekly'?'أسبوعي':task.recurrence==='monthly'?'شهري':'مرة'}
                   </span>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -3496,18 +3496,18 @@ function PayslipsView({employees,settings}) {
             </div>
             <div className="grid grid-cols-3 gap-2">
               {[['إجمالي الأيام',totalD,C.primary],['إجمالي النقاط',totalP,C.e2]].map(([l,v,col])=>(
-                <div key={l} className="rounded-2xl p-3 text-center shadow-sm" style={{background:C.card}}>
+                <Card key={l} className="text-center" style={{padding:'10px'}}>
                   <div className="font-black text-lg leading-tight" style={{color:col}}>{v}</div>
                   <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.5}}>{l}</div>
-                </div>
+                </Card>
               ))}
-              <div className="rounded-2xl p-3 text-center shadow-sm" style={{background:C.card}}>
+              <Card className="text-center" style={{padding:'10px'}}>
                 <div className="font-black text-base leading-tight" style={{color:C.ok}}>{fmt(totalPaid)}</div>
                 <div className="text-xs mt-0.5" style={{color:C.txt,opacity:.5}}>مستلم ({paidMonths} شهر)</div>
-              </div>
+              </Card>
             </div>
-            <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card}}>
-              <div className="grid grid-cols-3 px-4 py-2 text-xs font-bold" style={{background:C.soft,color:C.txt,opacity:.7}}>
+            <Card noPad>
+              <div className="grid grid-cols-3 px-4 py-2 text-xs font-bold rounded-t-2xl" style={{background:C.soft,color:C.txt,opacity:.7}}>
                 <span>الشهر</span><span className="text-center">أيام</span><span className="text-left">راتب</span>
               </div>
               {annualData.map((row,i)=>{
@@ -3554,7 +3554,7 @@ function PayslipsView({employees,settings}) {
                   </div>
                 );
               })}
-            </div>
+            </Card>
           </div>
         );
       })()}
@@ -3570,12 +3570,12 @@ function PayslipsView({employees,settings}) {
         </div>
       </div>
 
-      <div className="flex gap-2">
-        {[['يوم',empD,C.primary],['نقطة',empP,C.e2],['مجموع',allP,C.ok]].map(([l,v,col])=>(
-          <div key={l} className="flex-1 rounded-2xl p-3 text-center shadow-sm" style={{background:C.card}}>
+      <div className="grid grid-cols-3 gap-2">
+        {[['يوم',empD,C.primary],['نقطة',empP,C.e2],['مجموع كل الفريق',allP,C.ok]].map(([l,v,col])=>(
+          <Card key={l} className="text-center" style={{padding:'10px'}}>
             <div className="text-2xl font-black" style={{color:col}}>{v}</div>
             <div className="text-xs" style={{color:C.txt,opacity:.5}}>{l}</div>
-          </div>
+          </Card>
         ))}
       </div>
 
@@ -4372,7 +4372,7 @@ function BoxkiLogCard({log, emp}) {
     return `${d.getUTCDate()}/${d.getUTCMonth()+1} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`;
   };
   return (
-    <div className="rounded-2xl p-4 shadow-sm" style={{background:C.card}}>
+    <Card>
       <div className="flex items-start gap-3">
         {emp && <div className="w-3 h-3 rounded-full flex-shrink-0 mt-1" style={{background:emp.color_hex}}/>}
         <div className="flex-1 min-w-0">
@@ -4426,7 +4426,7 @@ function BoxkiLogCard({log, emp}) {
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -4760,9 +4760,9 @@ function TillSection({me, isAdmin, employees}) {
     setDepBusy(false);
   };
   if(loading)return(
-    <div className="mt-4 rounded-2xl p-4 text-center" style={{background:C.card,border:`1px solid var(--border)`}}>
+    <Card className="mt-4 text-center">
       <span className="text-xs" style={{color:C.txt,opacity:.4}}>جاري تحميل الحصالة...</span>
-    </div>
+    </Card>
   );
   return (
     <div className="mt-4">
@@ -7015,12 +7015,12 @@ function StatsView() {
       <SecHdr>الإحصائيات</SecHdr>
 
       {/* Inventory value card */}
-      <div className="rounded-2xl p-4 mb-4 flex items-center gap-4" style={{background:C.card,border:`1px solid ${C.border}`}}>
+      <Card className="flex items-center gap-4 mb-4">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:C.soft}}>
           <Ic n="box" s={20} c={C.primary}/>
         </div>
         <div className="flex-1">
-          <div className="text-xs font-semibold mb-0.5" style={{color:C.txt,opacity:.5}}>قيمة البضاعة المتوفرة</div>
+          <div className="text-xs mb-0.5" style={{color:C.txt,opacity:.5}}>قيمة البضاعة المتوفرة</div>
           {invLoading?(
             <div className="h-5 w-32 rounded animate-pulse" style={{background:C.soft}}/>
           ):(
@@ -7034,7 +7034,7 @@ function StatsView() {
             {fmt(invUnits)} وحدة
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Range selector */}
       <div className="flex gap-2 mb-4" style={{overflowX:'auto',scrollbarWidth:'none'}}>
@@ -7049,7 +7049,7 @@ function StatsView() {
 
       {/* Custom date picker */}
       {range==='custom'&&(
-        <div className="rounded-2xl p-4 mb-4" style={{background:C.card,border:`1px solid ${C.border}`}}>
+        <Card className="mb-4">
           <div className="flex gap-3 mb-3">
             <div className="flex-1">
               <div className="text-xs opacity-50 mb-1" style={{color:C.txt}}>من</div>
@@ -7069,7 +7069,7 @@ function StatsView() {
             style={{background:customFrom&&customTo?C.primary:'var(--muted)'}}>
             عرض النتائج
           </button>
-        </div>
+        </Card>
       )}
 
       {error&&<div className="p-3 rounded-2xl mb-4 text-sm" style={{background:'var(--err-bg)',color:C.err}}>{error}</div>}
@@ -7109,16 +7109,16 @@ function StatsView() {
           )}
 
           {/* KPI summary cards */}
-          <div className="flex gap-3 overflow-x-auto pb-1" style={{scrollbarWidth:'none'}}>
+          <div className="grid grid-cols-3 gap-2">
             {[
-              {label:'إجمالي المبيعات',val:fmt(totalRev)},
-              {label:'عدد الفواتير',val:fmt(recCount)},
-              {label:'متوسط الفاتورة',val:fmt(avgOrder)},
-            ].map(({label,val})=>(
-              <div key={label} className="rounded-2xl p-4 flex-shrink-0" style={{background:C.card,border:`1px solid ${C.border}`,minWidth:'130px'}}>
-                <div className="text-xs opacity-50 mb-1" style={{color:C.txt}}>{label}</div>
-                <div className="text-sm font-black" style={{color:C.primary}}>{val}</div>
-              </div>
+              {label:'إجمالي المبيعات',val:fmt(totalRev)+' د.ع',col:C.primary},
+              {label:'عدد الفواتير',val:fmt(recCount),col:C.e2},
+              {label:'متوسط الفاتورة',val:fmt(avgOrder)+' د.ع',col:C.ok},
+            ].map(({label,val,col})=>(
+              <Card key={label} className="text-center">
+                <div className="text-xs mb-1" style={{color:C.txt,opacity:.5}}>{label}</div>
+                <div className="text-sm font-black leading-tight" style={{color:col}}>{val}</div>
+              </Card>
             ))}
           </div>
 
@@ -7158,7 +7158,7 @@ function StatsView() {
             <div>
               <SecHdr>توزيع الأصناف</SecHdr>
               {/* Donut + legend */}
-              <div className="rounded-2xl p-4 mb-3 flex gap-4 items-center" style={{background:C.card,border:`1px solid ${C.border}`}}>
+              <Card className="flex gap-4 items-center mb-3">
                 <DonutChart cats={data.top_categories||[]}/>
                 <div className="flex-1 space-y-1.5 overflow-hidden">
                   {(data.top_categories||[]).slice(0,6).map((cat,i)=>(
@@ -7169,11 +7169,11 @@ function StatsView() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </Card>
               {/* Detailed list */}
               <div className="space-y-2">
                 {(data.top_categories||[]).map((cat,i)=>(
-                  <div key={cat.id||i} className="rounded-2xl p-3" style={{background:C.card,border:`1px solid ${C.border}`}}>
+                  <Card key={cat.id||i}>
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 rounded-sm flex-shrink-0" style={{background:PIE_COLORS[i%PIE_COLORS.length]}}/>
@@ -7193,7 +7193,7 @@ function StatsView() {
                       }}/>
                     </div>
                     <div className="text-xs mt-1 opacity-40" style={{color:C.txt}}>{fmt(cat.qty)} وحدة</div>
-                  </div>
+                  </Card>
                 ))}
               </div>
             </div>
