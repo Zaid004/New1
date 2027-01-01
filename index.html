@@ -2482,12 +2482,23 @@ function BoxkiMatcher() {
 }
 
 // ── ADMIN SALARY OVERVIEW ─────────────────────────────────────────────────────
-function AdminSalaryOverview({employees,settings,recs,year,month}) {
+function AdminSalaryOverview({employees,settings}) {
+  const now=iraqNow();
   const [show,setShow]=useState(false);
+  const [vy,setVy]=useState(now.getUTCFullYear());
+  const [vm,setVm]=useState(now.getUTCMonth());
+  const [recs,setRecs]=useState([]);
   const [sales,setSales]=useState('');
-  const [delStats,setDelStats]=useState(null); // array from delivery_stats API
+  const [delStats,setDelStats]=useState(null);
   const [loyBusy,setLoyBusy]=useState(false);
   const [loyMsg,setLoyMsg]=useState('');
+
+  useEffect(()=>{
+    if(!show) return;
+    const {from,to}=monthRange(vy,vm);
+    sb.from('attendance_records').select('*').gte('date',from).lte('date',to).then(({data})=>setRecs(data||[]));
+    setSales(''); setDelStats(null);
+  },[show,vy,vm]);
 
   const pool = settings?.monthly_pool_amount||525000;
   const pct  = settings?.monthly_percentage||3.2;
@@ -2513,13 +2524,13 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
     setLoyBusy(true); setLoyMsg('');
     try {
       const {data:{session}}=await sb.auth.getSession();
-      const mo=String(month+1).padStart(2,'0');
-      const lastDay=new Date(year,month+1,0).getDate();
-      const from=new Date(`${year}-${mo}-01T00:00:00.000+03:00`).toISOString();
-      const to=new Date(`${year}-${mo}-${String(lastDay).padStart(2,'0')}T23:59:59.999+03:00`).toISOString();
+      const mo=String(vm+1).padStart(2,'0');
+      const lastDay=new Date(vy,vm+1,0).getDate();
+      const from=new Date(`${vy}-${mo}-01T00:00:00.000+03:00`).toISOString();
+      const to=new Date(`${vy}-${mo}-${String(lastDay).padStart(2,'0')}T23:59:59.999+03:00`).toISOString();
       const headers={'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`};
       const [salesRes,delRes] = await Promise.all([
-        fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{method:'POST',headers,body:JSON.stringify({month:`${year}-${mo}`})}),
+        fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{method:'POST',headers,body:JSON.stringify({month:`${vy}-${mo}`})}),
         fetch(`${SUPA_URL}/functions/v1/get-loyverse-sales`,{method:'POST',headers,body:JSON.stringify({mode:'delivery_stats',from,to,payment_filters:['توصيل','ماستر توصيل']})}),
       ]);
       const [salesData,delData] = await Promise.all([salesRes.json(),delRes.json()]);
@@ -2532,7 +2543,7 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
     }catch(e){setLoyBusy(false);setLoyMsg('خطأ في الجلب');}
   };
 
-  useEffect(()=>{if(show) fetchAll();},[show,year,month]);
+  useEffect(()=>{if(show) fetchAll();},[show,vy,vm]);
 
   const rows = attendableEmps.map(emp=>{
     const er=recs.filter(r=>r.employee_id===emp.id);
@@ -2556,13 +2567,25 @@ function AdminSalaryOverview({employees,settings,recs,year,month}) {
         style={{background:C.card}}>
         <div className="flex items-center gap-3">
           <Ic n="report" s={18} c={C.primary}/>
-          <span style={{color:C.txt}}>رواتب الموظفين — {MONTHS[month]}</span>
+          <span style={{color:C.txt}}>رواتب الموظفين</span>
         </div>
         <Ic n={show?'chL':'chR'} s={18} c={C.primary}/>
       </button>
 
       {show&&(
         <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
+          {/* Month navigation */}
+          <div className="flex items-center justify-between">
+            <button onClick={()=>{if(vm===0){setVy(y=>y-1);setVm(11);}else setVm(m=>m-1)}}
+              className="p-2 rounded-xl" style={{background:C.soft}}>
+              <Ic n="chR" s={16} c={C.txt}/>
+            </button>
+            <span className="font-bold text-sm" style={{color:C.txt}}>{MONTHS[vm]} {vy}</span>
+            <button onClick={()=>{if(vm===11){setVy(y=>y+1);setVm(0);}else setVm(m=>m+1)}}
+              className="p-2 rounded-xl" style={{background:C.soft}}>
+              <Ic n="chL" s={16} c={C.txt}/>
+            </button>
+          </div>
           {/* Sales input row */}
           <div className="flex items-center gap-2">
             <input type="text" inputMode="numeric" value={fmtNum(sales)}
@@ -2855,7 +2878,7 @@ function AdminDashboard({employees,settings,me,onRefresh}) {
         );
       })}
 
-      <AdminSalaryOverview employees={employees} settings={settings} recs={recs} year={vy} month={vm}/>
+      <AdminSalaryOverview employees={employees} settings={settings}/>
 
       {me&&(
         <>
