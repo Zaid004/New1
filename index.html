@@ -1030,11 +1030,8 @@ function CalendarView({me,employees,isAdmin,settings}) {
 
   return (
     <div>
-      {/* Nav */}
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={prevMonth} className="p-2 rounded-xl" style={{background:C.card,color:C.primary}}><Ic n="chR" s={18}/></button>
-        <div className="font-bold" style={{color:C.txt}}>{MONTHS[vm]} {vy}</div>
-        <button onClick={nextMonth} className="p-2 rounded-xl" style={{background:C.card,color:C.primary}}><Ic n="chL" s={18}/></button>
+      <div className="mb-3">
+        <MonthNav year={vy} month={vm} onChange={(y,m)=>{setVy(y);setVm(m);}}/>
       </div>
 
       {/* Day headers */}
@@ -1160,6 +1157,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
       {(()=>{
         const TARGET=15_000_000;
         if(monthTotal===null||monthTotal===0) return null;
+        /* SecHdr is outside the IIFE return, added inline below */
         const ratio=Math.min(monthTotal/TARGET,1);
         const exceeded=monthTotal>=TARGET;
         const GOLD='#C9A84C';
@@ -1217,7 +1215,9 @@ function CalendarView({me,employees,isAdmin,settings}) {
 
         const goldBg=exceeded?`linear-gradient(135deg,#2a2200 0%,#1a1800 100%)`:undefined;
         return (
-          <div className="mt-4 rounded-2xl p-4 shadow-sm"
+          <div className="mt-4">
+          <SecHdr>مبيعات {MONTHS[vm]}</SecHdr>
+          <div className="rounded-2xl p-4 shadow-sm"
             style={{background:exceeded?'transparent':C.card,
                     backgroundImage:exceeded?goldBg:undefined,
                     border:exceeded?`1.5px solid ${GOLD}55`:'none',
@@ -1276,6 +1276,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
               </div>
             )}
           </div>
+          </div>
         );
       })()}
 
@@ -1286,10 +1287,7 @@ function CalendarView({me,employees,isAdmin,settings}) {
         if(!todayTasks.length) return null;
         return (
           <div className="mt-4 space-y-2">
-            <div className="flex items-center gap-2 px-1 mb-1">
-              <Ic n="task" s={15} c={C.primary}/>
-              <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>مهام اليوم</span>
-            </div>
+            <SecHdr>مهام اليوم</SecHdr>
             {todayTasks.map(task=>{
               const done=isCompleted(task.id,today);
               return (
