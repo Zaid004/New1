@@ -5633,11 +5633,8 @@ function BoxyBalanceView() {
   const fmtAmt  = n => (n>=0?'+':'')+n.toLocaleString('ar-IQ')+' د.ع';
 
   return (
-    <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
-      <div className="flex items-center gap-2">
-        <Ic n='chart' s={15} c={C.primary}/>
-        <span className="font-bold text-sm" style={{color:C.txt}}>التحقق من رصيد بوكسي</span>
-      </div>
+    <Card className="space-y-4">
+      <SecHdr>التحقق من رصيد بوكسي</SecHdr>
       <p className="text-xs" style={{color:C.txt,opacity:.5}}>
         يحسب الرصيد المتوقع من معاملات بوكسي ويقارنه مع ما هو معلق (لم يُسحب بعد).
       </p>
@@ -5775,7 +5772,7 @@ function BoxyBalanceView() {
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -5801,11 +5798,8 @@ function BoxyInspect() {
   };
 
   return (
-    <div className="rounded-2xl p-5 shadow-sm space-y-3" style={{background:C.card}}>
-      <div className="flex items-center gap-2">
-        <Ic n='info' s={15} c={C.primary}/>
-        <span className="font-bold text-sm" style={{color:C.txt}}>فحص بوكسي API</span>
-      </div>
+    <Card className="space-y-3">
+      <SecHdr>فحص بوكسي API</SecHdr>
       <p className="text-xs" style={{color:C.txt,opacity:.5}}>
         يجيب أول طلب متاح ويستكشف الـ endpoints المتاحة — للتشخيص فقط.
       </p>
@@ -5857,7 +5851,7 @@ function BoxyInspect() {
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
