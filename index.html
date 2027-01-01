@@ -5227,7 +5227,7 @@ function AdminTaskSection({employees}) {
         </button>
       </div>
       {showAdd&&(
-        <div className="rounded-2xl p-4 shadow-sm space-y-3" style={{background:C.soft,border:`1px solid var(--border)`}}>
+        <Card variant="subtle" className="space-y-3">
           <input type="text" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}
             className="w-full p-3 rounded-xl text-sm outline-none font-semibold"
             style={{background:'var(--input-bg)',border:`1.5px solid ${C.border}`,color:C.txt}}
@@ -5272,11 +5272,11 @@ function AdminTaskSection({employees}) {
             style={{background:busy||!form.title.trim()?C.muted:C.primary}}>
             {busy?'جاري الإضافة...':'إضافة'}
           </button>
-        </div>
+        </Card>
       )}
       {todayActive.length>0&&(
-        <div className="rounded-2xl p-4 shadow-sm" style={{background:C.soft}}>
-          <div className="text-xs font-bold mb-3" style={{color:C.txt,opacity:.45}}>مهام اليوم</div>
+        <Card variant="subtle">
+          <SecHdr>مهام اليوم</SecHdr>
           <div className="space-y-2">
             {todayActive.map(task=>{
               const taskEmps=task.assigned_to?employees.filter(e=>e.id===task.assigned_to):attendees;
@@ -5304,11 +5304,11 @@ function AdminTaskSection({employees}) {
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
       {!loaded&&<div className="text-center py-4 text-sm" style={{color:C.txt,opacity:.4}}>جاري التحميل...</div>}
       {loaded&&tasks.length>0&&(
-        <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card}}>
+        <Card noPad>
           {tasks.map((task,idx)=>(
             <div key={task.id}>
               {idx>0&&<div style={{height:1,background:C.border}}/>}
@@ -5339,10 +5339,10 @@ function AdminTaskSection({employees}) {
               </div>
             </div>
           ))}
-        </div>
+        </Card>
       )}
       {loaded&&tasks.length===0&&!showAdd&&(
-        <div className="rounded-2xl p-6 text-center text-sm" style={{background:C.card,color:C.txt,opacity:.4}}>لا توجد مهام بعد</div>
+        <Card className="py-4 text-center text-sm" style={{opacity:.4}}>لا توجد مهام بعد</Card>
       )}
     </div>
   );
