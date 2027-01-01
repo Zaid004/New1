@@ -5415,11 +5415,7 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
   return (
     <div className="space-y-3">
 
-      {/* Section header */}
-      <div className="flex items-center gap-2 px-1 mb-2">
-        <Ic n='settings' s={16} c={C.primary}/>
-        <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>الإعدادات</span>
-      </div>
+      <SecHdr>الإعدادات</SecHdr>
 
       {/* Boxy row — tap to expand */}
       <div className="rounded-2xl overflow-hidden shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
@@ -5604,13 +5600,10 @@ function AdminSettingsView({settings,onRefresh,me,employees}) {
 
       {/* General Settings */}
       {settings&&(
-        <div className="pt-2">
-          <div className="flex items-center gap-2 mb-3 px-1">
-            <Ic n="gear" s={16} c={C.primary}/>
-            <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>إعدادات الراتب والنظام</span>
-          </div>
+        <>
+          <SecHdr>إعدادات الراتب والنظام</SecHdr>
           <SettingsSection settings={settings} onSaved={onRefresh}/>
-        </div>
+        </>
       )}
     </div>
   );
@@ -6753,14 +6746,13 @@ function ProductsView() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-black" style={{color:C.txt}}>المنتجات</h2>
+      <SecHdr action={
         <button onClick={()=>load(true)} disabled={loading}
           className="text-xs font-bold px-3 py-1.5 rounded-xl"
           style={{background:C.soft,color:C.primary}}>
           {loading?'...':'تحديث'}
         </button>
-      </div>
+      }>المنتجات</SecHdr>
 
       {/* Search */}
       <div className="relative mb-3">
@@ -7057,7 +7049,7 @@ function StatsView() {
 
   return (
     <div>
-      <h2 className="text-lg font-black mb-4" style={{color:C.txt}}>الإحصائيات</h2>
+      <SecHdr>الإحصائيات</SecHdr>
 
       {/* Inventory value card */}
       <div className="rounded-2xl p-4 mb-4 flex items-center gap-4" style={{background:C.card,border:`1px solid ${C.border}`}}>
@@ -7131,7 +7123,7 @@ function StatsView() {
           {/* Payment methods */}
           {(data.payment_methods||[]).length>0&&(
             <div>
-              <div className="font-black text-sm mb-3" style={{color:C.txt}}>طرق الدفع</div>
+              <SecHdr>طرق الدفع</SecHdr>
               <div className="rounded-2xl overflow-hidden" style={{border:`1px solid ${C.border}`}}>
                 {(data.payment_methods||[]).map((p,i)=>{
                   const maxP=data.payment_methods[0].total||1;
@@ -7173,7 +7165,7 @@ function StatsView() {
           {/* Top items */}
           {(data.top_items||[]).length>0&&(
             <div>
-              <div className="font-black text-sm mb-3" style={{color:C.txt}}>أكثر المنتجات مبيعاً</div>
+              <SecHdr>أكثر المنتجات مبيعاً</SecHdr>
               <div className="space-y-2">
                 {(data.top_items||[]).slice(0,10).map((item,i)=>(
                   <div key={item.id||i} className="rounded-2xl p-3" style={{background:C.card,border:`1px solid ${C.border}`}}>
@@ -7201,7 +7193,7 @@ function StatsView() {
           {/* Categories: pie chart + list */}
           {(data.top_categories||[]).length>0&&(
             <div>
-              <div className="font-black text-sm mb-3" style={{color:C.txt}}>توزيع الأصناف</div>
+              <SecHdr>توزيع الأصناف</SecHdr>
               {/* Donut + legend */}
               <div className="rounded-2xl p-4 mb-3 flex gap-4 items-center" style={{background:C.card,border:`1px solid ${C.border}`}}>
                 <DonutChart cats={data.top_categories||[]}/>
