@@ -3854,8 +3854,8 @@ function SettingsSection({settings, onSaved}) {
   };
 
   return (
-    <div className="rounded-2xl p-5 shadow-sm space-y-4" style={{background:C.card}}>
-      <h3 className="font-bold" style={{color:C.txt}}>إعدادات الراتب</h3>
+    <Card className="space-y-4">
+      <SecHdr>إعدادات الراتب</SecHdr>
       <div>
         <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>المجموع الشهري (د.ع)</label>
         <input type="text" inputMode="numeric" value={fmtNum(pool)} onChange={e=>setPool(parseNum(e.target.value))}
@@ -3911,8 +3911,8 @@ function SettingsSection({settings, onSaved}) {
         </p>
       </div>
 
-      <div className="pt-2 border-t" style={{borderColor:C.border}}>
-        <h3 className="font-bold text-sm mb-3" style={{color:C.txt}}>إعدادات السترايك</h3>
+      <div className="pt-2 border-t" style={{borderColor:'var(--border)'}}>
+        <SecHdr>إعدادات السترايك</SecHdr>
         <div className="flex items-center justify-between mb-3 p-3 rounded-xl" style={{background:C.soft}}>
           <div>
             <div className="text-sm font-semibold" style={{color:C.txt}}>السترايك الأول تحذير</div>
@@ -3939,7 +3939,7 @@ function SettingsSection({settings, onSaved}) {
         style={{background:busy?'#999':C.primary}}>
         {busy?'جاري الحفظ...':'حفظ الإعدادات'}
       </button>
-    </div>
+    </Card>
   );
 }
 
@@ -4051,8 +4051,9 @@ function EmployeesView({employees, settings, onRefresh}) {
       )}
 
       {/* Employee list */}
+      <SecHdr>الموظفون</SecHdr>
       {employees.map(emp => (
-        <div key={emp.id} className="rounded-2xl p-4 shadow-sm" style={{background:C.card}}>
+        <Card key={emp.id}>
           <div className="flex items-center gap-3 mb-3">
             {emp.avatar_id!=null&&AVATARS[emp.avatar_id]?(
               <img src={AVATARS[emp.avatar_id]} className="w-10 h-10 rounded-xl object-cover"
@@ -4103,20 +4104,20 @@ function EmployeesView({employees, settings, onRefresh}) {
               <Ic n="trash" s={14} c={C.err}/>
             </button>
           </div>
-        </div>
+        </Card>
       ))}
 
       {/* Add button */}
       <button onClick={()=>setShowAdd(v=>!v)}
-        className="w-full p-4 rounded-2xl font-bold text-white flex items-center justify-between"
-        style={{background:C.primary}}>
-        <span>إضافة موظف جديد</span>
-        <Ic n={showAdd?'chL':'chR'} s={18} c="#fff"/>
+        className="w-full p-4 rounded-2xl font-bold flex items-center justify-between"
+        style={{background:showAdd?C.primary:'var(--edit-bg)',border:`1px solid ${showAdd?'transparent':'var(--border)'}`}}>
+        <span style={{color:showAdd?'#fff':C.primary}}>إضافة موظف جديد</span>
+        <Ic n={showAdd?'chU':'chD'} s={18} c={showAdd?'#fff':C.primary}/>
       </button>
 
       {/* Add form */}
       {showAdd && (
-        <div className="rounded-2xl p-5 shadow-sm space-y-3" style={{background:C.card}}>
+        <Card className="space-y-3">
           {[['الاسم الكامل','name','text','مثال: أحمد محمد'],['اسم المستخدم للدخول','username','text','مثال: ahmad'],['كلمة المرور','password','password','6 أحرف على الأقل']].map(([l,k,t,ph])=>(
             <div key={k}>
               <label className="text-xs font-semibold block mb-1" style={{color:C.txt}}>{l}</label>
@@ -4195,7 +4196,7 @@ function EmployeesView({employees, settings, onRefresh}) {
             style={{background:busy?'#999':C.ok}}>
             {busy?'جاري الإضافة...':'إضافة الموظف'}
           </button>
-        </div>
+        </Card>
       )}
 
       {/* Reset password modal */}
