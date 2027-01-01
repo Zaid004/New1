@@ -2970,8 +2970,8 @@ function DeliveryStats() {
   return (
     <div className="space-y-4">
       {/* Date range */}
-      <div className="rounded-2xl p-4 shadow-sm space-y-3" style={{background:C.card}}>
-        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{color:C.primary}}>نطاق التاريخ</div>
+      <Card className="space-y-3">
+        <SecHdr>نطاق التاريخ</SecHdr>
         <div className="grid grid-cols-2 gap-2">
           {[['today','اليوم'],['yesterday','البارحة'],['week','هذا الأسبوع'],['month','هذا الشهر'],['custom','مخصص']].map(([v,l])=>(
             <button key={v} onClick={()=>setDateMode(v)}
@@ -2997,11 +2997,11 @@ function DeliveryStats() {
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Payment methods */}
-      <div className="rounded-2xl p-4 shadow-sm space-y-3" style={{background:C.card}}>
-        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{color:C.primary}}>طريقة الدفع</div>
+      <Card className="space-y-3">
+        <SecHdr>طريقة الدفع</SecHdr>
         <div className="flex gap-2 flex-wrap">
           {PAYMENT_OPTIONS.map(p=>{
             const sel=selPayments.includes(p);
@@ -3015,7 +3015,7 @@ function DeliveryStats() {
             );
           })}
         </div>
-      </div>
+      </Card>
 
       {err&&<div className="p-3 rounded-xl text-sm text-center text-white" style={{background:C.err}}>{err}</div>}
 
@@ -3590,18 +3590,15 @@ function PayslipsView({employees,settings}) {
         ))}
       </div>
 
-      <div className="rounded-2xl p-5 shadow-sm space-y-3" style={{background:C.card}}>
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold" style={{color:C.txt}}>بيانات الكشف</h3>
-          {savedSlipId&&(
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{
-              background:slipStatus==='confirmed'?C.ok+'22':slipStatus==='approved'?C.e2+'22':'#f59e0b22',
-              color:slipStatus==='confirmed'?C.ok:slipStatus==='approved'?C.e2:'#f59e0b'
-            }}>
-              {slipStatus==='confirmed'?'تم الاستلام ✓':slipStatus==='approved'?'معتمد':'مسودة'}
-            </span>
-          )}
-        </div>
+      <Card className="space-y-3">
+        <SecHdr action={savedSlipId&&(
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{
+            background:slipStatus==='confirmed'?C.ok+'22':slipStatus==='approved'?C.e2+'22':'#f59e0b22',
+            color:slipStatus==='confirmed'?C.ok:slipStatus==='approved'?C.e2:'#f59e0b'
+          }}>
+            {slipStatus==='confirmed'?'تم الاستلام':slipStatus==='approved'?'معتمد':'مسودة'}
+          </span>
+        )}>بيانات الكشف</SecHdr>
         <div className="grid grid-cols-2 gap-3">
           {fields.map(([label,key])=>(
             <div key={key}>
@@ -3772,7 +3769,7 @@ function PayslipsView({employees,settings}) {
             </div>
           </div>
         </div>
-      </div>
+      </Card>
       </>}
 
       {view==='delivery'&&<DeliveryStats/>}
@@ -3878,14 +3875,13 @@ function SettingsSection({settings, onSaved}) {
       </div>
 
       <div className="pt-2 border-t" style={{borderColor:C.border}}>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-sm" style={{color:C.txt}}>موقع المكتبة (GPS)</h3>
+        <SecHdr action={
           <button onClick={useMyLocation} disabled={gpsLoading}
             className="text-xs font-bold px-3 py-1.5 rounded-xl"
             style={{background:C.soft,color:C.primary}}>
             {gpsLoading?'جاري التحديد...':'استخدم موقعي الحالي'}
           </button>
-        </div>
+        }>موقع المكتبة (GPS)</SecHdr>
         <div className="flex gap-2 mb-2">
           <div className="flex-1">
             <label className="text-xs font-semibold block mb-1" style={{color:C.txt,opacity:.7}}>خط العرض (Lat)</label>
@@ -4781,11 +4777,8 @@ function TillSection({me, isAdmin, employees}) {
   );
   return (
     <div className="mt-4">
-      <div className="flex items-center gap-2 px-1 mb-3">
-        <Ic n="wallet" s={16} c={C.primary}/>
-        <span className="text-xs font-bold uppercase tracking-widest" style={{color:C.primary}}>الحصالة</span>
-      </div>
-      <div className="rounded-2xl p-4 shadow-sm" style={{background:C.card,border:`1px solid var(--border)`}}>
+      <SecHdr>الحصالة</SecHdr>
+      <Card>
         {/* Admin: needs opening */}
         {isAdmin&&!hasOpening&&!showOpening&&(
           <div className="text-center py-2">
@@ -4937,7 +4930,7 @@ function TillSection({me, isAdmin, employees}) {
         {!isAdmin&&!hasOpening&&!showOpening&&(
           <p className="text-xs text-center py-2" style={{color:C.txt,opacity:.4}}>الحصالة غير مفعّلة بعد</p>
         )}
-      </div>
+      </Card>
       {/* Deduct modal */}
       {showDeduct&&(
         <div className="fixed inset-0 z-50 flex items-end justify-center p-4"
